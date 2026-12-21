@@ -22,6 +22,14 @@ const CAMERA_NEAR = 0.1
 /** The ground is a large plane that slides sideways with the camera, so it never runs out. */
 const GROUND_SIZE = 2000
 
+/**
+ * Sideways fade: the field is only drawn COLUMNS_EACH_SIDE cells to each side, but the
+ * camera sees much wider. Cubes and ground fade into the sky colour from this fraction of
+ * that half-width, and are fully faded at its edge, so the visible field is exactly the
+ * drawn one (ADR 0001's visible width) and cubes never pop in at the sides.
+ */
+const SIDE_FADE_START_FRACTION = 0.55
+
 /** Ship model: a flat three-sided wedge pointing down the field. */
 const SHIP_LENGTH = 1.6
 const SHIP_HALF_WIDTH = 0.6
@@ -35,6 +43,50 @@ export interface View {
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+
+/** Uniforms shared by every material the sideways fade applies to. */
+interface SideFade {
+  readonly centerX: { value: number }
+  readonly start: { value: number }
+  readonly end: { value: number }
+  readonly color: { value: THREE.Color }
+}
+
+/** Blends a material toward the fade colour by its world-space sideways distance from the fade centre. */
+function applySideFade(material: THREE.Material, fade: SideFade): void {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.sideFadeCenterX = fade.centerX
+    shader.uniforms.sideFadeStart = fade.start
+    shader.uniforms.sideFadeEnd = fade.end
+    shader.uniforms.sideFadeColor = fade.color
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vSideFadeWorldX;')
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vec4 sideFadeWorld = vec4( transformed, 1.0 );
+        #ifdef USE_INSTANCING
+          sideFadeWorld = instanceMatrix * sideFadeWorld;
+        #endif
+        vSideFadeWorldX = ( modelMatrix * sideFadeWorld ).x;`,
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying float vSideFadeWorldX;
+        uniform float sideFadeCenterX;
+        uniform float sideFadeStart;
+        uniform float sideFadeEnd;
+        uniform vec3 sideFadeColor;`,
+      )
+      .replace(
+        '#include <colorspace_fragment>',
+        `gl_FragColor.rgb = mix( gl_FragColor.rgb, sideFadeColor, smoothstep( sideFadeStart, sideFadeEnd, abs( vSideFadeWorldX - sideFadeCenterX ) ) );
+        #include <colorspace_fragment>`,
+      )
+  }
+}
 
 export function createView(container: HTMLElement): View {
   const renderer = new THREE.WebGLRenderer({ antialias: true })
@@ -53,7 +105,16 @@ export function createView(container: HTMLElement): View {
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEGREES, window.innerWidth / window.innerHeight, CAMERA_NEAR)
   let farLimitForCellSize: number | undefined
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE), new THREE.MeshLambertMaterial({ color: GROUND_COLOR }))
+  const sideFade: SideFade = {
+    centerX: { value: 0 },
+    start: { value: 0 },
+    end: { value: 0 },
+    color: { value: new THREE.Color(SKY_COLOR) },
+  }
+
+  const groundMaterial = new THREE.MeshLambertMaterial({ color: GROUND_COLOR })
+  applySideFade(groundMaterial, sideFade)
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE), groundMaterial)
   ground.rotation.x = -Math.PI / 2
   scene.add(ground)
 
@@ -67,11 +128,9 @@ export function createView(container: HTMLElement): View {
   const rows = ROWS_AHEAD + ROWS_BEHIND + 1
   const columns = COLUMNS_EACH_SIDE * 2 + 1
   // A unit box, scaled per instance to each cube's footprint, so the view needs no sizes up front.
-  const cubes = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshLambertMaterial({ color: CUBE_COLOR }),
-    rows * columns,
-  )
+  const cubeMaterial = new THREE.MeshLambertMaterial({ color: CUBE_COLOR })
+  applySideFade(cubeMaterial, sideFade)
+  const cubes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), cubeMaterial, rows * columns)
   cubes.frustumCulled = false // instances span the whole field; the mesh's own bounds don't
   scene.add(cubes)
   const placement = new THREE.Matrix4()
@@ -108,6 +167,12 @@ export function createView(container: HTMLElement): View {
       camera.position.set(shipX, CAMERA_HEIGHT, CAMERA_DISTANCE_BEHIND)
       camera.lookAt(shipX, 0, -CAMERA_LOOK_AHEAD)
       ground.position.x = shipX
+
+      // The drawn columns always reach at least COLUMNS_EACH_SIDE cells from the ship on each
+      // side, so fading out by that distance hides the edge of the drawn field.
+      sideFade.centerX.value = shipX
+      sideFade.end.value = COLUMNS_EACH_SIDE * cellSize
+      sideFade.start.value = SIDE_FADE_START_FRACTION * sideFade.end.value
 
       const firstRow = Math.floor(distance / cellSize) - ROWS_BEHIND
       const firstColumn = Math.floor(shipX / cellSize) - COLUMNS_EACH_SIDE
