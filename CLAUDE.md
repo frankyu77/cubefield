@@ -13,3 +13,9 @@ The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Git conventions
+- Branch names: `<issue#>-<short-slug>`, e.g. `2-project-setup`, `5-run-flow`.
+- When implementing the whole spec with implement-spec, use one integration branch `1-driftfield-v1`; all its commits share that prefix.
+- Commit messages: `<branch-name>: <summary of changes>`, e.g. `5-run-flow: add crash screen and instant restart`.
+- Never commit directly to main; merge via PR.
