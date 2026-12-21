@@ -74,3 +74,15 @@ describe('distance and score', () => {
     expect(hold(createRun(1, open), 'right', 120).score).toBe(60)
   })
 })
+
+describe('drag to the left', () => {
+  // Value: protects=drag slowing a leftward ship toward zero; fails_when=drag drops the sign of a negative velocity or adds instead of subtracts; why_new=the existing drag test only releases from rightward motion; seam=none; no_claim=tilt or position
+  it('slows a leftward ship toward zero without flipping it right', () => {
+    let run = hold(createRun(1, open), 'left', 120)
+    // 45 u/s² of drag for 0.2 s → -18 + 9 = -9 u/s.
+    run = hold(run, 'none', 12)
+    expect(run.shipVelocityX).toBeCloseTo(-9)
+    run = hold(run, 'none', 24)
+    expect(run.shipVelocityX).toBe(0)
+  })
+})

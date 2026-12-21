@@ -114,3 +114,22 @@ describe('cube-free opening', () => {
     expect(run.distance).toBeGreaterThanOrEqual(150 - full.shipRadius)
   })
 })
+
+describe('field edges', () => {
+  // Value: protects=crash detection left of x = 0 (negative cell indices); fails_when=cell lookup rounds toward zero (trunc) or skips negative cells; why_new=every crash test uses cubes in cell column 0 with the ship on the right; seam=none; no_claim=exact crash distance
+  it('crashes into a cube in a negative cell column', () => {
+    // Density 1: cell column -1 spans x -4..0 and its 2.4-wide cube always covers x = -2; row 1 always holds one by z 8.
+    const full: Config = { ...defaultConfig, density: 1, openingLength: 0 }
+    let run = createRun(3, full, { shipX: -2 })
+    while (!run.crashed && run.distance < 8) run = step(run, 'none').state
+    expect(run.crashed).toBe(true)
+  })
+
+  // Value: protects=the first row at the opening length holding cubes; fails_when=the opening check becomes <= (or the opening is extended a row); why_new=the opening tests only assert no cube before 150 and a crash somewhere after; seam=none; no_claim=cube offsets
+  it('lets the row that starts exactly at the opening length hold cubes', () => {
+    const full: Config = { ...defaultConfig, density: 1, openingLength: 148 }
+    // Row 37 starts at z = 37 × 4 = 148: the first row allowed. Row 36 starts at 144.
+    expect(cubeAt(1, 0, 37, full)).not.toBeNull()
+    expect(cubeAt(1, 0, 36, full)).toBeNull()
+  })
+})
