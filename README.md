@@ -6,7 +6,8 @@ An endless arcade game: steer a ship sideways through a field of cubes streaming
 npm install
 npm run dev        # local dev server
 npm test           # unit tests
+npm run typecheck  # TypeScript type check
 npm run build      # production build into dist/
 ```
 
-Pushes to `main` deploy to GitHub Pages. See `GLOSSARY.md` and `docs/adr/` for the design.
+Pull requests run the tests, type check and build in CI. Pushes to `main` also deploy to GitHub Pages. See `GLOSSARY.md` and `docs/adr/` for the design.

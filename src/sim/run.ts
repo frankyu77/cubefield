@@ -1,0 +1,102 @@
+import { pathHitsCube, type Point } from './collision.ts'
+import type { Config } from './config.ts'
+import { cubeAt } from './field.ts'
+
+/** The player's input for one simulation step. */
+export type Input = 'left' | 'none' | 'right'
+
+/** Something that happened during a step, for screens and sound to react to. */
+export type SimEvent = { readonly type: 'crash' }
+
+export interface RunState {
+  readonly config: Config
+  readonly seed: number
+  readonly distance: number
+  /** How fast the field streams toward the ship. */
+  readonly speed: number
+  readonly score: number
+  /** Sideways position of the ship; the ship always sits at depth 0. */
+  readonly shipX: number
+  /** Sideways velocity of the ship; positive is to the right. */
+  readonly shipVelocityX: number
+  /** Ship tilt; positive when moving right. */
+  readonly tilt: number
+  readonly crashed: boolean
+}
+
+export interface RunStart {
+  /** Sideways position the ship starts at. Defaults to 0. */
+  readonly shipX?: number
+}
+
+export function createRun(seed: number, config: Config, start: RunStart = {}): RunState {
+  return {
+    config,
+    seed: seed >>> 0,
+    distance: 0,
+    speed: config.forwardSpeed,
+    score: 0,
+    shipX: start.shipX ?? 0,
+    shipVelocityX: 0,
+    tilt: 0,
+    crashed: false,
+  }
+}
+
+const DIRECTION: Record<Input, number> = { left: -1, none: 0, right: 1 }
+
+function nextShipVelocityX(velocityX: number, input: Input, config: Config): number {
+  const dt = config.stepSeconds
+  const direction = DIRECTION[input]
+  if (direction !== 0) {
+    const sped = velocityX + direction * config.lateralAccel * dt
+    return Math.max(-config.maxLateralVelocity, Math.min(config.maxLateralVelocity, sped))
+  }
+  // Drag slows the ship toward zero but never pushes it the other way.
+  const slowed = Math.abs(velocityX) - config.lateralDrag * dt
+  return slowed > 0 ? Math.sign(velocityX) * slowed : 0
+}
+
+/**
+ * Whether the ship touches any cube on its straight move from `from` to `to`.
+ * Exact for any move length: every cube in a cell the move could reach is
+ * checked against the whole path (see `pathHitsCube`).
+ */
+function collidesAlong(seed: number, from: Point, to: Point, config: Config): boolean {
+  const r = config.shipRadius
+  const { cellSize } = config
+  // A cube never leaves its cell, so only cells overlapping the move's bounds, grown by r, can hold one it touches.
+  const firstX = Math.floor((Math.min(from.x, to.x) - r) / cellSize)
+  const lastX = Math.floor((Math.max(from.x, to.x) + r) / cellSize)
+  const firstZ = Math.floor((Math.min(from.z, to.z) - r) / cellSize)
+  const lastZ = Math.floor((Math.max(from.z, to.z) + r) / cellSize)
+  for (let cz = firstZ; cz <= lastZ; cz++) {
+    for (let cx = firstX; cx <= lastX; cx++) {
+      const cube = cubeAt(seed, cx, cz, config)
+      if (cube && pathHitsCube(from, to, r, cube)) return true
+    }
+  }
+  return false
+}
+
+/** Advances a run by one fixed step. Never changes the state it is given. A crashed run stays as it is. */
+export function step(state: RunState, input: Input): { state: RunState; events: SimEvent[] } {
+  if (state.crashed) return { state, events: [] }
+  const { config } = state
+  const shipVelocityX = nextShipVelocityX(state.shipVelocityX, input, config)
+  const shipX = state.shipX + shipVelocityX * config.stepSeconds
+  const distance = state.distance + state.speed * config.stepSeconds
+  const crashed = collidesAlong(state.seed, { x: state.shipX, z: state.distance }, { x: shipX, z: distance }, config)
+  return {
+    state: {
+      ...state,
+      distance,
+      score: Math.floor(distance),
+      shipVelocityX,
+      shipX,
+      tilt: (shipVelocityX / config.maxLateralVelocity) * config.maxTilt,
+      crashed,
+    },
+    events: crashed ? [{ type: 'crash' }] : [],
+  }
+}
