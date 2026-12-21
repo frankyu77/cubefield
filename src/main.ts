@@ -1,32 +1,33 @@
-import * as THREE from 'three'
 import './style.css'
+import { createFixedClock } from './game/clock.ts'
+import { createKeyboard } from './game/keyboard.ts'
+import { createView } from './render/view.ts'
+import { createRun, defaultConfig, step } from './sim/index.ts'
 
-const SKY_COLOR = 0x0b1026
-const GROUND_COLOR = 0x1a2350
+/** A frame longer than this (a hitch, or returning to the tab) counts as only this long. */
+const MAX_FRAME_MS = 250
 
-const renderer = new THREE.WebGLRenderer({ antialias: true })
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-renderer.setSize(window.innerWidth, window.innerHeight)
-document.body.appendChild(renderer.domElement)
+const config = defaultConfig
+// Choosing a seed is the one place randomness is allowed; the simulation itself is pure.
+const seed = Math.floor(Math.random() * 0x1_0000_0000)
 
-const scene = new THREE.Scene()
-scene.background = new THREE.Color(SKY_COLOR)
+let previous = createRun(seed, config)
+let current = previous
 
-const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 500)
-camera.position.set(0, 2, 6)
-camera.lookAt(0, 0, -20)
+const clock = createFixedClock(config.stepSeconds * 1000, MAX_FRAME_MS)
+const keyboard = createKeyboard(window)
+const view = createView(document.body, config.cellSize, config.cubeSize)
 
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(1000, 1000),
-  new THREE.MeshBasicMaterial({ color: GROUND_COLOR }),
-)
-ground.rotation.x = -Math.PI / 2
-scene.add(ground)
-
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight
-  camera.updateProjectionMatrix()
-  renderer.setSize(window.innerWidth, window.innerHeight)
-})
-
-renderer.setAnimationLoop(() => renderer.render(scene, camera))
+let lastFrameAt: number | undefined
+function frame(now: number) {
+  const { steps, alpha } = clock.advance(lastFrameAt === undefined ? 0 : now - lastFrameAt)
+  lastFrameAt = now
+  for (let i = 0; i < steps && !current.crashed; i++) {
+    previous = current
+    current = step(current, keyboard.input()).state
+  }
+  // A crash freezes the run where it happened; reloading the page starts a new one.
+  view.draw(previous, current, current.crashed ? 1 : alpha)
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
