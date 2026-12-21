@@ -4,7 +4,7 @@ import { createKeyboard } from './game/keyboard.ts'
 import { createView } from './render/view.ts'
 import { createRun, defaultConfig, step } from './sim/index.ts'
 
-/** A frame longer than this (a hitch, or returning to the tab) counts as only this long. */
+/** Longest frame the clock will count; see createFixedClock. */
 const MAX_FRAME_MS = 250
 
 const config = defaultConfig
@@ -16,9 +16,14 @@ let current = previous
 
 const clock = createFixedClock(config.stepSeconds * 1000, MAX_FRAME_MS)
 const keyboard = createKeyboard(window)
-const view = createView(document.body, config.cellSize, config.cubeSize)
+const view = createView(document.body)
 
 let lastFrameAt: number | undefined
+// While the tab is hidden no frames run; start timing afresh on return so the
+// first frame back doesn't count the time away (even capped, that is a visible jump).
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') lastFrameAt = undefined
+})
 function frame(now: number) {
   const { steps, alpha } = clock.advance(lastFrameAt === undefined ? 0 : now - lastFrameAt)
   lastFrameAt = now

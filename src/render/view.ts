@@ -36,7 +36,7 @@ export interface View {
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
-export function createView(container: HTMLElement, cellSize: number, cubeSize: number): View {
+export function createView(container: HTMLElement): View {
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.setSize(window.innerWidth, window.innerHeight)
@@ -49,8 +49,9 @@ export function createView(container: HTMLElement, cellSize: number, cubeSize: n
   sun.position.set(-3, 8, 4)
   scene.add(sun)
 
-  const farLimit = (ROWS_AHEAD + 1) * cellSize + CAMERA_DISTANCE_BEHIND
-  const camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEGREES, window.innerWidth / window.innerHeight, CAMERA_NEAR, farLimit)
+  // The far limit depends on the run's cell size, so it is set on the first draw.
+  const camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEGREES, window.innerWidth / window.innerHeight, CAMERA_NEAR)
+  let farLimitForCellSize: number | undefined
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE), new THREE.MeshLambertMaterial({ color: GROUND_COLOR }))
   ground.rotation.x = -Math.PI / 2
@@ -65,14 +66,18 @@ export function createView(container: HTMLElement, cellSize: number, cubeSize: n
 
   const rows = ROWS_AHEAD + ROWS_BEHIND + 1
   const columns = COLUMNS_EACH_SIDE * 2 + 1
+  // A unit box, scaled per instance to each cube's footprint, so the view needs no sizes up front.
   const cubes = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(cubeSize, cubeSize, cubeSize),
+    new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshLambertMaterial({ color: CUBE_COLOR }),
     rows * columns,
   )
   cubes.frustumCulled = false // instances span the whole field; the mesh's own bounds don't
   scene.add(cubes)
   const placement = new THREE.Matrix4()
+  const cubeScale = new THREE.Vector3()
+  const cubePosition = new THREE.Vector3()
+  const noRotation = new THREE.Quaternion()
 
   const onResize = () => {
     camera.aspect = window.innerWidth / window.innerHeight
@@ -86,6 +91,15 @@ export function createView(container: HTMLElement, cellSize: number, cubeSize: n
       const distance = lerp(previous.distance, current.distance, alpha)
       const shipX = lerp(previous.shipX, current.shipX, alpha)
       const tilt = lerp(previous.tilt, current.tilt, alpha)
+      const { cellSize } = current.config
+
+      if (farLimitForCellSize !== cellSize) {
+        // The furthest drawn row's far face is at most ROWS_AHEAD + 1 cells ahead of the
+        // ship; reach two cells past that, measured from the camera behind the ship.
+        camera.far = (ROWS_AHEAD + 3) * cellSize + CAMERA_DISTANCE_BEHIND
+        camera.updateProjectionMatrix()
+        farLimitForCellSize = cellSize
+      }
 
       // The ship sits at depth 0; a cube's distance ahead becomes depth -z on screen (ADR 0001).
       ship.position.x = shipX
@@ -102,7 +116,10 @@ export function createView(container: HTMLElement, cellSize: number, cubeSize: n
         for (let cx = firstColumn; cx < firstColumn + columns; cx++) {
           const cube = cubeAt(current.seed, cx, cz, current.config)
           if (!cube) continue
-          placement.makeTranslation(cube.x, cube.halfSize, -(cube.z - distance))
+          const size = cube.halfSize * 2
+          cubeScale.set(size, size, size)
+          cubePosition.set(cube.x, cube.halfSize, -(cube.z - distance))
+          placement.compose(cubePosition, noRotation, cubeScale)
           cubes.setMatrixAt(count++, placement)
         }
       }
