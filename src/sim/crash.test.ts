@@ -1,35 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { createRun, cubeAt, defaultConfig, step, type Config, type CubeFootprint, type RunState } from './index.ts'
+import { createRun, cubeAt, defaultConfig, pathHitsCube, step, type Config, type CubeFootprint, type RunState } from './index.ts'
 
 const config: Config = { ...defaultConfig, openingLength: 0, density: 0.12, forwardSpeed: 30 }
 const r = config.shipRadius
 
-/** Every cube whose footprint comes within `margin` of the line x = `lineX`, in rows 0..lastRow. */
-function cubesTouchingLine(seed: number, lineX: number, margin: number, lastRow: number): CubeFootprint[] {
-  const found: CubeFootprint[] = []
-  const reach = margin + config.cellSize
+/** Whether any cube other than `target`, in rows 0..lastRow, reaches into the sideways band minX..maxX. */
+function othersInBand(seed: number, target: CubeFootprint, minX: number, maxX: number, lastRow: number): boolean {
   for (let cz = 0; cz <= lastRow; cz++) {
-    for (let cx = Math.floor((lineX - reach) / config.cellSize); cx <= Math.floor((lineX + reach) / config.cellSize); cx++) {
+    for (let cx = Math.floor(minX / config.cellSize) - 1; cx <= Math.floor(maxX / config.cellSize); cx++) {
       const cube = cubeAt(seed, cx, cz, config)
-      if (cube && Math.abs(cube.x - lineX) - cube.halfSize < margin) found.push(cube)
+      if (!cube || (cube.x === target.x && cube.z === target.z)) continue
+      if (cube.x + cube.halfSize > minX && cube.x - cube.halfSize < maxX) return true
     }
   }
-  return found
+  return false
 }
 
 /**
- * Finds a cube whose right side is clear: a ship flying straight with its
- * circle edge `gap` to the right of the cube comes near no other cube up to
- * a row beyond it.
+ * Finds a cube with nothing else near the lane `gap` to its right: a ship
+ * whose circle edge flies `gap` right of the cube, or anywhere from the cube's
+ * right edge to `margin` beyond the circle, meets no other cube up to a row past it.
  */
-function isolatedCube(gap: number): { seed: number; cube: CubeFootprint; lineX: number } {
+function isolatedCube(gap: number, margin = 1): { seed: number; cube: CubeFootprint; shipX: number } {
   for (let seed = 1; seed < 500; seed++) {
     for (let cz = 2; cz < 30; cz++) {
       const cube = cubeAt(seed, 0, cz, config)
       if (!cube) continue
-      const lineX = cube.x + cube.halfSize + r + gap
-      const others = cubesTouchingLine(seed, lineX, r + 0.2, cz + 1).filter((c) => c.x !== cube.x || c.z !== cube.z)
-      if (others.length === 0) return { seed, cube, lineX }
+      const rightEdge = cube.x + cube.halfSize
+      const shipX = rightEdge + gap + r
+      if (!othersInBand(seed, cube, rightEdge - margin - 2 * r, shipX + r + margin, cz + 1)) return { seed, cube, shipX }
     }
   }
   throw new Error('no isolated cube found')
@@ -47,26 +46,49 @@ function flyStraight(run: RunState, untilDistance: number) {
 
 describe('crash', () => {
   it('ends the run with a crash event when the ship touches a cube', () => {
-    const { seed, cube, lineX } = isolatedCube(0.2)
-    // Move the ship so its circle overlaps the cube's right edge by 0.2.
-    const { run, events } = flyStraight(createRun(seed, config, { shipX: lineX - 0.4 }), cube.z + cube.halfSize + r)
+    // The circle overlaps the cube's right face by 0.2.
+    const { seed, cube, shipX } = isolatedCube(-0.2)
+    const { run, events } = flyStraight(createRun(seed, config, { shipX }), cube.z + cube.halfSize + r)
     expect(run.crashed).toBe(true)
     expect(events).toEqual([{ type: 'crash' }])
-    // The crash happens as the circle reaches the cube's near face, not before.
-    expect(run.distance).toBeGreaterThan(cube.z - cube.halfSize - r)
-    expect(run.distance).toBeLessThan(cube.z - cube.halfSize + 1)
+    // The centre is 0.4 right of the face, so the circle first touches when the
+    // centre is sqrt(0.6² − 0.4²) ≈ 0.447 short of the near face. One step moves 0.5.
+    const nearFace = cube.z - cube.halfSize
+    expect(run.distance).toBeGreaterThan(nearFace - 0.448)
+    expect(run.distance).toBeLessThan(nearFace - 0.447 + 0.5)
   })
 
   it('does not crash when the circle only just misses', () => {
-    const { seed, cube, lineX } = isolatedCube(0.05)
-    const { run, events } = flyStraight(createRun(seed, config, { shipX: lineX - 0.04 }), cube.z + cube.halfSize + r + 1)
+    const { seed, cube, shipX } = isolatedCube(0.01)
+    const { run, events } = flyStraight(createRun(seed, config, { shipX }), cube.z + cube.halfSize + r + 1)
     expect(run.crashed).toBe(false)
     expect(events).toEqual([])
   })
 
+  it('ends the run when the ship is steered into a cube', () => {
+    // Fly straight with the circle 0.5 clear of the cube, then steer left 6 units before its near face.
+    const { seed, cube, shipX } = isolatedCube(0.5)
+    let run = flyStraight(createRun(seed, config, { shipX }), cube.z - cube.halfSize - 6).run
+    expect(run.crashed).toBe(false)
+    let previous = run
+    const events = []
+    while (!run.crashed && run.distance < cube.z + cube.halfSize + r) {
+      previous = run
+      const result = step(run, 'left')
+      run = result.state
+      events.push(...result.events)
+    }
+    expect(run.crashed).toBe(true)
+    expect(events).toEqual([{ type: 'crash' }])
+    expect(run.shipX).toBeLessThan(shipX)
+    // It was this cube the ship hit on its last move.
+    const from = { x: previous.shipX, z: previous.distance }
+    expect(pathHitsCube(from, { x: run.shipX, z: run.distance }, r, cube)).toBe(true)
+  })
+
   it('stays crashed: later steps change nothing and report nothing', () => {
-    const { seed, cube, lineX } = isolatedCube(0.2)
-    const { run } = flyStraight(createRun(seed, config, { shipX: lineX - 0.4 }), cube.z + cube.halfSize + r)
+    const { seed, cube, shipX } = isolatedCube(-0.2)
+    const { run } = flyStraight(createRun(seed, config, { shipX }), cube.z + cube.halfSize + r)
     const after = step(run, 'right')
     expect(after.state).toEqual(run)
     expect(after.events).toEqual([])

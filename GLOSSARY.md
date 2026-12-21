@@ -8,6 +8,10 @@ An endless arcade game: the player steers a ship sideways to dodge cubes streami
 The player's craft. It moves only sideways and never moves forward or back.
 _Avoid_: Player, car, plane
 
+**Tilt**:
+How far the ship leans to one side. It follows the ship's sideways velocity.
+_Avoid_: Roll, bank, lean
+
 **Cube**:
 A single obstacle in the field. Touching one ends the run.
 _Avoid_: Block, obstacle, box
@@ -33,6 +37,10 @@ _Avoid_: Game, round, session, life
 **Stage**:
 A stretch of a run, beginning at a fixed distance, with its own colours and cube density.
 _Avoid_: Level, zone, phase, wave
+
+**Opening**:
+The stretch at the start of a run that holds no cubes.
+_Avoid_: Grace period, safe zone, warm-up
 
 **Distance**:
 How far the field has streamed past the ship since the run began.

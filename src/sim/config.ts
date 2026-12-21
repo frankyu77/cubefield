@@ -10,8 +10,8 @@ export interface Config {
   readonly lateralAccel: number
   /** Sideways deceleration once no direction is held. */
   readonly lateralDrag: number
-  readonly maxLateralSpeed: number
-  /** Tilt of the ship at maximum sideways speed; tilt scales with sideways speed. */
+  readonly maxLateralVelocity: number
+  /** Tilt of the ship at maximum sideways velocity; tilt scales with sideways velocity. */
   readonly maxTilt: number
   /** Speed the field streams toward the ship. Fixed for now; a distance-based curve comes with stages. */
   readonly forwardSpeed: number
@@ -31,7 +31,7 @@ export const defaultConfig: Config = {
   stepSeconds: 1 / 60,
   lateralAccel: 60,
   lateralDrag: 45,
-  maxLateralSpeed: 18,
+  maxLateralVelocity: 18,
   maxTilt: 0.5,
   forwardSpeed: 40,
   density: 0.12,

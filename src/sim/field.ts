@@ -22,7 +22,7 @@ function mix32(x: number): number {
 /** The k-th independent value in [0, 1) for a cell, from seed and cell coordinates alone. */
 function cellValue(seed: number, cellX: number, cellZ: number, k: number): number {
   let h = mix32(seed)
-  h = mix32(h ^ Math.imul(cellX, 0x27d4eb2d))
+  h = mix32(h ^ Math.imul(cellX, 0x27d4eb2f))
   h = mix32(h ^ Math.imul(cellZ, 0x165667b1))
   return mix32(h ^ k) / UINT32_RANGE
 }
