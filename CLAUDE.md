@@ -19,3 +19,8 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 - When implementing the whole spec with implement-spec, use one integration branch `1-driftfield-v1`; all its commits share that prefix.
 - Commit messages: `<branch-name>: <summary of changes>`, e.g. `5-run-flow: add crash screen and instant restart`.
 - Never commit directly to main; merge via PR.
+
+## Testing
+- Run before every ship: `npm test` (Vitest; tests live beside the code as `*.test.ts`), `npm run typecheck`, `npm run build`.
+- The simulation in `src/sim/` is tested only through its public interface (`createRun`, `step`, `cellAt`, `cubeAt`, `pathHitsCube`, and `stageAt` once it exists). Rendering, input and screens are checked by playing.
+- Expected values come from independent sources (hand-worked numbers, literal coordinates), never by recomputing what the code does.
