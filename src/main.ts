@@ -14,9 +14,27 @@ const seed = Math.floor(Math.random() * 0x1_0000_0000)
 let previous = createRun(seed, config)
 let current = previous
 
+/** Explains a browser that can't start WebGL, instead of leaving a blank page. */
+function showWebGLUnavailable() {
+  const notice = document.createElement('p')
+  notice.className = 'notice'
+  notice.setAttribute('role', 'alert')
+  notice.textContent =
+    "Driftfield needs WebGL, and this browser couldn't start it. " +
+    'Turn on hardware acceleration in your browser settings, or try another browser.'
+  document.body.append(notice)
+}
+
+let view: ReturnType<typeof createView>
+try {
+  view = createView(document.body)
+} catch (error) {
+  showWebGLUnavailable()
+  throw error // keep the original error in the console for anyone debugging
+}
+
 const clock = createFixedClock(config.stepSeconds * 1000, MAX_FRAME_MS)
 const keyboard = createKeyboard(window)
-const view = createView(document.body)
 
 let lastFrameAt: number | undefined
 // While the tab is hidden no frames run; start timing afresh on return so the

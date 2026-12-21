@@ -9,3 +9,15 @@ body {
 canvas {
   display: block;
 }
+
+.notice {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 2rem;
+  text-align: center;
+  font: 1.125rem/1.5 system-ui, sans-serif;
+  color: #e6ecff;
+}
