@@ -47,14 +47,20 @@ const DIRECTION: Record<Input, number> = { left: -1, none: 0, right: 1 }
 
 function nextShipVelocityX(velocityX: number, input: Input, config: Config): number {
   const dt = config.stepSeconds
+  const { lateralAccel: accel, lateralDrag: drag, maxLateralVelocity: max } = config
   const direction = DIRECTION[input]
-  if (direction !== 0) {
-    const sped = velocityX + direction * config.lateralAccel * dt
-    return Math.max(-config.maxLateralVelocity, Math.min(config.maxLateralVelocity, sped))
+  const speed = Math.abs(velocityX)
+  if (direction === 0 || direction === -Math.sign(velocityX)) {
+    // Drag slows the ship toward zero. Steering against the motion adds to it, so reversing is quick.
+    const braking = direction === 0 ? drag : drag + accel
+    const slowed = speed - braking * dt
+    if (slowed >= 0) return Math.sign(velocityX) * slowed
+    if (direction === 0) return 0 // drag never pushes the ship the other way
+    // Stopped part-way through the step: the rest of it accelerates the ship the new way.
+    const restOfStep = dt - speed / braking
+    return direction * Math.min(max, accel * restOfStep)
   }
-  // Drag slows the ship toward zero but never pushes it the other way.
-  const slowed = Math.abs(velocityX) - config.lateralDrag * dt
-  return slowed > 0 ? Math.sign(velocityX) * slowed : 0
+  return direction * Math.min(max, speed + accel * dt)
 }
 
 /**
