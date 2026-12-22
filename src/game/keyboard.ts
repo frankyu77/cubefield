@@ -15,6 +15,9 @@ export function createKeyboard(target: Window): Keyboard {
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (!LEFT_KEYS.has(event.code) && !RIGHT_KEYS.has(event.code)) return
+    // A modified press is a browser shortcut (Cmd+D, Ctrl+A…), not steering. On macOS no
+    // keyup arrives for keys released while Cmd is held, so tracking it would stick the key.
+    if (event.metaKey || event.ctrlKey || event.altKey) return
     event.preventDefault() // arrow keys would otherwise scroll the page
     held.add(event.code)
   }
