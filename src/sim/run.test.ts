@@ -92,6 +92,17 @@ describe('steering against the motion', () => {
     run = hold(run, 'left', 1)
     expect(run.shipVelocityX).toBeCloseTo(-4.5)
   })
+
+  // Value: protects=the speed limit after a mid-step reversal; fails_when=the rest-of-step acceleration is not capped at maxLateralVelocity; why_new=the existing reversal tests never reach the limit inside a reversing step; seam=none; no_claim=position or tilt
+  it('never passes the speed limit when reversing within one long step', () => {
+    const coarse: Config = { ...open, stepSeconds: 0.5 }
+    // One half-second step right: 180 × 0.5 = 90 u/s, capped to 18.
+    let run = hold(createRun(1, coarse), 'right', 1)
+    expect(run.shipVelocityX).toBeCloseTo(18)
+    // Braking at 360 u/s² stops 18 u/s in 0.05 s; the other 0.45 s at 180 u/s² would give 81 u/s, capped to 18.
+    run = hold(run, 'left', 1)
+    expect(run.shipVelocityX).toBeCloseTo(-18)
+  })
 })
 
 describe('distance and score', () => {
