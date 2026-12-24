@@ -22,5 +22,5 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ## Testing
 - Run before every ship: `npm test` (Vitest; tests live beside the code as `*.test.ts`), `npm run typecheck`, `npm run build`.
-- The simulation in `src/sim/` is tested only through its public interface (`createRun`, `step`, `cellAt`, `cubeAt`, `pathHitsCube`, and `stageAt` once it exists). Rendering, input and screens are checked by playing.
+- The simulation in `src/sim/` is tested only through its public interface (`createRun`, `step`, `cellAt`, `cubeAt`, `pathHitsCube`, and `stageAt` once it exists). The game loop's fixed-step clock in `src/game/` is tested through `createFixedClock`. Rendering, input and screens are checked by playing.
 - Expected values come from independent sources (hand-worked numbers, literal coordinates), never by recomputing what the code does.

@@ -8,7 +8,7 @@ export interface Config {
   readonly stepSeconds: number
   /** Sideways acceleration while a direction is held. */
   readonly lateralAccel: number
-  /** Sideways deceleration once no direction is held. */
+  /** Sideways deceleration once no direction is held. Steering against the motion brakes with drag and acceleration together. */
   readonly lateralDrag: number
   readonly maxLateralVelocity: number
   /** Tilt of the ship at maximum sideways velocity; tilt scales with sideways velocity. */
@@ -29,8 +29,9 @@ export interface Config {
 
 export const defaultConfig: Config = {
   stepSeconds: 1 / 60,
-  lateralAccel: 60,
-  lateralDrag: 45,
+  // 3 u/s per step either way: full sideways velocity in 0.1 s, a stop in 0.1 s after 0.75 units of drift.
+  lateralAccel: 180,
+  lateralDrag: 180,
   maxLateralVelocity: 18,
   maxTilt: 0.5,
   forwardSpeed: 40,
