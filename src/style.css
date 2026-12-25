@@ -55,5 +55,8 @@ canvas {
   background: rgb(0 0 0 / 0.45);
   border-radius: 4px;
   pointer-events: none;
-  white-space: pre;
+  /* Keep the line breaks, but wrap within the screen on narrow viewports. */
+  white-space: pre-wrap;
+  max-width: calc(100vw - 1.5rem);
+  box-sizing: border-box;
 }
