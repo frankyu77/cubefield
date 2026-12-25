@@ -67,6 +67,7 @@ export const defaultConfig: Config = {
   startDistance: 0,
   stageLength: 1000,
   stageBlendLength: 100,
-  stageDensities: [0.08, 0.1, 0.12, 0.14, 0.16, 0.18],
-  densityCap: 0.18,
+  // 30% sparser than the first tuning (0.08 … 0.18), keeping the same rise from stage to stage.
+  stageDensities: [0.056, 0.07, 0.084, 0.098, 0.112, 0.126],
+  densityCap: 0.126,
 }

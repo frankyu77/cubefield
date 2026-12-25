@@ -43,7 +43,7 @@ describe('createRun with a start distance', () => {
     const { config } = createRun(9, defaultConfig, { distance: START })
     let filled = 0
     let cells = 0
-    // Rows 763-774 (3052-3100) are in stage index 3, density 0.14.
+    // Rows 763-774 (3052-3100) are in stage index 3, default density 0.098.
     for (let cz = 763; cz < 775; cz++) {
       for (let cx = -200; cx < 200; cx++) {
         const cube = cubeAt(9, cx, cz, config)
@@ -52,8 +52,8 @@ describe('createRun with a start distance', () => {
         if (cube) filled++
       }
     }
-    expect(filled / cells).toBeGreaterThan(0.12)
-    expect(filled / cells).toBeLessThan(0.16)
+    expect(filled / cells).toBeGreaterThan(0.078)
+    expect(filled / cells).toBeLessThan(0.118)
   })
 
   it('leaves a normal run unchanged: no start distance means distance 0', () => {
