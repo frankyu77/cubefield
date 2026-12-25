@@ -13,7 +13,7 @@ document.documentElement.style.setProperty('--sky', cssColor(STAGE_PALETTES[0].s
 /** Longest frame the clock will count; see createFixedClock. */
 const MAX_FRAME_MS = 250
 
-const config = defaultConfig
+let config = defaultConfig
 // Choosing a seed is the one place randomness is allowed; the simulation itself is pure.
 let seed = Math.floor(Math.random() * 0x1_0000_0000)
 
@@ -48,8 +48,17 @@ const clock = createFixedClock(config.stepSeconds * 1000, MAX_FRAME_MS)
 const keyboard = createKeyboard(window)
 const stageTitle = createStageTitle(document.body)
 const devMode = isDevModeEnabled()
-  ? createDevMode(document.body, config, restartAt, () => {
-      seed = Math.floor(Math.random() * 0x1_0000_0000)
+  ? createDevMode(document.body, config, {
+      restartAt,
+      newSeed() {
+        seed = Math.floor(Math.random() * 0x1_0000_0000)
+      },
+      setSteering(steering) {
+        // Dev mode only: change steering on the run in progress and on later runs.
+        config = { ...config, ...steering }
+        previous = { ...previous, config: { ...previous.config, ...steering } }
+        current = { ...current, config: { ...current.config, ...steering } }
+      },
     })
   : undefined
 
