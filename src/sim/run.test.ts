@@ -4,12 +4,13 @@ import { createRun, defaultConfig, step, type Config, type Input, type RunState 
 /** An empty field, so steering can be tested without crashes. */
 const open: Config = {
   ...defaultConfig,
-  density: 0,
+  stageDensities: [0],
+  densityCap: 0,
   lateralAccel: 180,
   lateralDrag: 180,
   maxLateralVelocity: 18,
   maxTilt: 0.5,
-  forwardSpeed: 30,
+  startSpeed: 30, topSpeed: 30,
 }
 
 function hold(state: RunState, input: Input, steps: number): RunState {

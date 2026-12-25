@@ -1,6 +1,6 @@
 # Driftfield
 
-An endless arcade game: the player steers a ship sideways to dodge cubes streaming toward it, at a speed that keeps rising, for as long as they can.
+An endless arcade game: the player steers a ship sideways to dodge cubes streaming toward it, at a speed that rises to a top speed, for as long as they can.
 
 ## The world
 
@@ -9,7 +9,7 @@ The player's craft. It moves only sideways and never moves forward or back.
 _Avoid_: Player, car, plane
 
 **Tilt**:
-How far the ship leans to one side. It follows the ship's sideways velocity.
+How far the ship leans to one side. It follows the ship's sideways velocity. The view tilts the horizon the same way, more gently.
 _Avoid_: Roll, bank, lean
 
 **Cube**:
@@ -47,7 +47,7 @@ How far the field has streamed past the ship since the run began.
 _Avoid_: Position, progress
 
 **Speed**:
-How fast the field streams toward the ship. It depends only on distance.
+How fast the field streams toward the ship. It depends only on distance: it rises from 40 to a top speed of 100, reached by 6000 units, and stays there.
 _Avoid_: Velocity (reserved for the ship's sideways movement)
 
 **Crash**:
@@ -67,3 +67,9 @@ _Avoid_: High score, record
 **Seed**:
 The number that determines a run's whole field. Two runs with the same seed have the same field.
 _Avoid_: Map ID, level code
+
+## Development
+
+**Dev mode**:
+A developer-only way to play: number keys restart the run at a chosen stage on the same seed, and a readout shows the run's stage, distance, speed and density. Off in normal play.
+_Avoid_: Debug mode, cheat mode, level select

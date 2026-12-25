@@ -3,7 +3,8 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #0b1026;
+  /* --sky is set at startup from the first stage palette (src/render/palettes.ts). */
+  background: var(--sky);
 }
 
 canvas {
@@ -21,4 +22,41 @@ canvas {
   text-align: center;
   font: 1.125rem/1.5 system-ui, sans-serif;
   color: #e6ecff;
+}
+
+.stage-title {
+  position: fixed;
+  top: 18%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font: 600 2rem/1 system-ui, sans-serif;
+  letter-spacing: 0.2em;
+  color: #e6ecff;
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+  pointer-events: none;
+}
+
+.stage-title.visible {
+  opacity: 1;
+}
+
+/* Dev mode only (see src/game/dev-mode.ts): a small readout in the corner. */
+.dev-readout {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  font: 0.8125rem/1.4 ui-monospace, monospace;
+  color: #e6ecff;
+  background: rgb(0 0 0 / 0.45);
+  border-radius: 4px;
+  pointer-events: none;
+  /* Keep the line breaks, but wrap within the screen on narrow viewports. */
+  white-space: pre-wrap;
+  max-width: calc(100vw - 1.5rem);
+  box-sizing: border-box;
 }

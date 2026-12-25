@@ -1,4 +1,5 @@
 import type { Config } from './config.ts'
+import { stageAt, stageDensity } from './stage.ts'
 
 /**
  * Where a cell's cube sits, as fractions in [0, 1) of the room the cube has
@@ -50,18 +51,23 @@ export interface CubeFootprint {
 }
 
 /**
- * The cube in a cell, if any, placed in world units. Cells in rows that begin
- * inside the cube-free opening never hold a cube.
+ * The cube in a cell, if any, placed in world units. Cells in rows that begin before
+ * the end of the run's cube-free opening (measured from its start distance) never
+ * hold a cube; other rows use the density of the stage they begin in.
  */
 export function cubeAt(
   seed: number,
   cellX: number,
   cellZ: number,
-  config: Pick<Config, 'cellSize' | 'cubeSize' | 'density' | 'openingLength'>,
+  config: Pick<
+    Config,
+    'cellSize' | 'cubeSize' | 'openingLength' | 'startDistance' | 'stageLength' | 'stageBlendLength' | 'stageDensities' | 'densityCap'
+  >,
 ): CubeFootprint | null {
   const { cellSize, cubeSize } = config
-  if (cellZ * cellSize < config.openingLength) return null
-  const cell = cellAt(seed, cellX, cellZ, config.density)
+  const rowStart = cellZ * cellSize
+  if (rowStart < config.startDistance + config.openingLength) return null
+  const cell = cellAt(seed, cellX, cellZ, stageDensity(stageAt(rowStart, config).index, config))
   if (!cell) return null
   const halfSize = cubeSize / 2
   const room = cellSize - cubeSize

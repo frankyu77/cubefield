@@ -13,10 +13,12 @@ export interface Config {
   readonly maxLateralVelocity: number
   /** Tilt of the ship at maximum sideways velocity; tilt scales with sideways velocity. */
   readonly maxTilt: number
-  /** Speed the field streams toward the ship. Fixed for now; a distance-based curve comes with stages. */
-  readonly forwardSpeed: number
-  /** Share of cells holding a cube. One fixed value for now; it becomes per-stage with stages. */
-  readonly density: number
+  /** Speed the field streams toward the ship at the start of a run. */
+  readonly startSpeed: number
+  /** Highest speed; reached at the end of the ramp and kept from then on. */
+  readonly topSpeed: number
+  /** Distance over which speed rises from start to top speed, along a curve level at both ends. */
+  readonly speedRampLength: number
   /** Width and depth of one cell. */
   readonly cellSize: number
   /** Width and depth of one cube; smaller than a cell so it can sit at an offset inside it. */
@@ -25,19 +27,49 @@ export interface Config {
   readonly shipRadius: number
   /** Distance at the start of a run that holds no cubes. */
   readonly openingLength: number
+  /**
+   * Distance the run starts at: 0 in normal play. Dev mode starts later to jump to a
+   * stage (createRun sets it); the opening is measured from here.
+   */
+  readonly startDistance: number
+  /** Length of one stage. */
+  readonly stageLength: number
+  /** Distance at the start of each stage over which its colours blend in. */
+  readonly stageBlendLength: number
+  /**
+   * The hand-picked stages' densities, in order. After the last one the stages'
+   * colours cycle from the first, and density stays at the cap.
+   */
+  readonly stageDensities: readonly number[]
+  /**
+   * Highest density any stage may have, and the density of every stage after the last
+   * hand-picked one. Calibrated by the fairness search (#7): re-run the calibration
+   * whenever steering, the ship's hitbox, cube size or the speed curve changes.
+   */
+  readonly densityCap: number
 }
 
 export const defaultConfig: Config = {
   stepSeconds: 1 / 60,
-  // 3 u/s per step either way: full sideways velocity in 0.1 s, a stop in 0.1 s after 0.75 units of drift.
-  lateralAccel: 180,
-  lateralDrag: 180,
-  maxLateralVelocity: 18,
+  // Precise steering (tuned with npm run bot): full sideways velocity in 0.033 s, a stop in
+  // 0.033 s after 0.05 units of drift, a 100 ms tap moves 1.15 units (0.29 of a cell). A key
+  // pressed a little late costs little, so small timing errors don't kill.
+  lateralAccel: 360,
+  lateralDrag: 540,
+  maxLateralVelocity: 12,
   maxTilt: 0.5,
-  forwardSpeed: 40,
-  density: 0.12,
+  startSpeed: 40,
+  topSpeed: 100,
+  // The ramp ends with stage 6, so later stages differ only in colour and run at top speed.
+  speedRampLength: 6000,
   cellSize: 4,
   cubeSize: 2.4,
   shipRadius: 0.6,
   openingLength: 150,
+  startDistance: 0,
+  stageLength: 1000,
+  stageBlendLength: 100,
+  // 30% sparser than the first tuning (0.08 … 0.18), keeping the same rise from stage to stage.
+  stageDensities: [0.056, 0.07, 0.084, 0.098, 0.112, 0.126],
+  densityCap: 0.126,
 }
