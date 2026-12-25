@@ -46,10 +46,12 @@ describe('density by stage', () => {
     expect(rowFilled(config, 250)).toBe(40)
   })
 
-  it('keeps the last stage density after the last hand-picked stage', () => {
-    const config = { ...defaultConfig, openingLength: 0, stageDensities: [0, 0, 1], densityCap: 1 }
-    // Row 2500 starts at 10000, in stage 10.
+  it('holds density at the cap after the last hand-picked stage', () => {
+    // The hand-picked stages are empty, the cap is full: stage 10 (row 2500 starts at 10000) is full.
+    const config = { ...defaultConfig, openingLength: 0, stageDensities: [0, 0], densityCap: 1 }
     expect(rowFilled(config, 2500)).toBe(40)
+    // Within the hand-picked stages, each keeps its own density.
+    expect(rowFilled(config, 300)).toBe(0)
   })
 
   it('never goes above the density cap', () => {
@@ -84,5 +86,44 @@ describe('stage start event', () => {
   it('does not fire at the start of a run', () => {
     const open = { ...defaultConfig, stageDensities: [0], densityCap: 0 }
     expect(step(createRun(1, open), 'none').events).toEqual([])
+  })
+})
+
+describe('stage boundaries and crashes', () => {
+  it('reports no stage start on a step that ends in a crash', () => {
+    // One-second steps at 30 u/s: 0, 30, … 990, then 1020 crosses the 1000 boundary.
+    // Stage 0 is empty and stage 1 full, so some seeds crash on that very step.
+    const config = {
+      ...defaultConfig,
+      stepSeconds: 1,
+      startSpeed: 30,
+      topSpeed: 30,
+      openingLength: 0,
+      stageDensities: [0, 1],
+      densityCap: 1,
+    }
+    let checked = 0
+    for (let seed = 1; seed <= 40; seed++) {
+      let run = createRun(seed, config)
+      let last: ReturnType<typeof step> | undefined
+      while (!run.crashed && run.distance < 1100) {
+        last = step(run, 'none')
+        run = last.state
+      }
+      if (!run.crashed || run.distance !== 1020) continue
+      checked++
+      expect(last!.events).toEqual([{ type: 'crash' }])
+    }
+    expect(checked).toBeGreaterThan(0)
+  })
+})
+
+describe('current stage in the run state', () => {
+  it('starts at stage 0 and follows the distance', () => {
+    const open = { ...defaultConfig, stageDensities: [0], densityCap: 0 }
+    let run = createRun(1, open)
+    expect(run.stage).toBe(0)
+    while (run.distance < 1000) run = step(run, 'none').state
+    expect(run.stage).toBe(1)
   })
 })

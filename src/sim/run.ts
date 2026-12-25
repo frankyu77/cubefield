@@ -18,6 +18,8 @@ export interface RunState {
   readonly distance: number
   /** How fast the field streams toward the ship. */
   readonly speed: number
+  /** The stage the ship is in, counting from 0 (see stageAt). */
+  readonly stage: number
   readonly score: number
   /** Sideways position of the ship; the ship always sits at depth 0. */
   readonly shipX: number
@@ -46,6 +48,7 @@ export function createRun(seed: number, config: Config, start: RunStart = {}): R
     seed: seed >>> 0,
     distance: 0,
     speed: speedAt(0, config),
+    stage: stageAt(0, config).index,
     score: 0,
     shipX: start.shipX ?? 0,
     shipVelocityX: 0,
@@ -96,12 +99,11 @@ function collidesAlong(seed: number, from: Point, to: Point, config: Config): bo
   return false
 }
 
-function stepEvents(fromDistance: number, toDistance: number, crashed: boolean, config: Config): SimEvent[] {
-  const events: SimEvent[] = []
-  const stage = stageAt(toDistance, config).index
-  if (stage > stageAt(fromDistance, config).index) events.push({ type: 'stageStart', stage })
-  if (crashed) events.push({ type: 'crash' })
-  return events
+function stepEvents(fromStage: number, toStage: number, crashed: boolean): SimEvent[] {
+  // A crash ends the run wherever it happened in the step; a boundary the move would
+  // have crossed is not reached, so no stage start is announced over the crash.
+  if (crashed) return [{ type: 'crash' }]
+  return toStage > fromStage ? [{ type: 'stageStart', stage: toStage }] : []
 }
 
 /** Advances a run by one fixed step. Never changes the state it is given. A crashed run stays as it is. */
@@ -117,12 +119,13 @@ export function step(state: RunState, input: Input): { state: RunState; events: 
       ...state,
       distance,
       speed: speedAt(distance, config),
+      stage: stageAt(distance, config).index,
       score: Math.floor(distance),
       shipVelocityX,
       shipX,
       tilt: (shipVelocityX / config.maxLateralVelocity) * config.maxTilt,
       crashed,
     },
-    events: stepEvents(state.distance, distance, crashed, config),
+    events: stepEvents(state.stage, stageAt(distance, config).index, crashed),
   }
 }

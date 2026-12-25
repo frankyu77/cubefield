@@ -23,8 +23,8 @@ export function stageAt(
   }
 }
 
-/** The share of cells holding a cube in a stage: its hand-picked density, the last one after them, never above the cap. */
+/** The share of cells holding a cube in a stage: its hand-picked density, never above the cap, and the cap itself after the last hand-picked stage. */
 export function stageDensity(index: number, config: Pick<Config, 'stageDensities' | 'densityCap'>): number {
-  const { stageDensities } = config
-  return Math.min(stageDensities[Math.min(index, stageDensities.length - 1)], config.densityCap)
+  const { stageDensities, densityCap } = config
+  return index < stageDensities.length ? Math.min(stageDensities[index], densityCap) : densityCap
 }

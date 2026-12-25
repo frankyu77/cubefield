@@ -12,7 +12,7 @@ const COLUMNS_EACH_SIDE = 20
 
 const CAMERA_FOV_DEGREES = 70
 /** Extra field of view at top speed, scaled by how far speed has risen from the start speed. */
-const CAMERA_FOV_WIDEN_DEGREES = 12
+const CAMERA_FOV_WIDEN_DEGREES = 8
 const CAMERA_HEIGHT = 2.2
 /** How far behind the ship the camera sits. */
 const CAMERA_DISTANCE_BEHIND = 6
@@ -105,7 +105,9 @@ export function createView(container: HTMLElement): View {
   const fog = new THREE.Fog(sky)
   fog.color = sky // Fog copies its colour; share the sky's instead so the fog follows the blend
   scene.fog = fog
-  scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a2350, 1.2))
+  // The light's ground colour follows the stage's ground colour (set each draw).
+  const hemisphere = new THREE.HemisphereLight(0xbfd4ff, STAGE_PALETTES[0].ground, 1.2)
+  scene.add(hemisphere)
   const sun = new THREE.DirectionalLight(0xffffff, 1.6)
   sun.position.set(-3, 8, 4)
   scene.add(sun)
@@ -147,8 +149,9 @@ export function createView(container: HTMLElement): View {
   /** Sets `target` to the stage's colour, blending in from the previous stage's over its blend window. */
   const blendStageColor = (target: THREE.Color, key: 'sky' | 'ground' | 'cube', distance: number, current: RunState) => {
     const stage = stageAt(distance, current.config)
-    const count = STAGE_PALETTES.length
-    const to = STAGE_PALETTES[stage.palette % count]
+    // One palette per hand-picked stage (checked by palettes.test.ts), so stageAt's palette index applies directly.
+    const count = current.config.stageDensities.length
+    const to = STAGE_PALETTES[stage.palette]
     // The first stage has nothing to blend from.
     const from = stage.index === 0 ? to : STAGE_PALETTES[(stage.palette + count - 1) % count]
     target.lerpColors(fromColor.setHex(from[key]), toColor.setHex(to[key]), smoothstep(stage.progress))
@@ -185,6 +188,7 @@ export function createView(container: HTMLElement): View {
 
       blendStageColor(sky, 'sky', distance, current)
       blendStageColor(groundMaterial.color, 'ground', distance, current)
+      hemisphere.groundColor.copy(groundMaterial.color)
       blendStageColor(cubeMaterial.color, 'cube', distance, current)
 
       // The view widens a little as speed rises, which makes the speed felt.

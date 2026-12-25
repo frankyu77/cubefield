@@ -36,7 +36,11 @@ export interface Config {
    * colours cycle from the first, and density stays at the cap.
    */
   readonly stageDensities: readonly number[]
-  /** Highest density any stage may have. */
+  /**
+   * Highest density any stage may have, and the density of every stage after the last
+   * hand-picked one. Calibrated by the fairness search (#7): re-run the calibration
+   * whenever steering, the ship's hitbox, cube size or the speed curve changes.
+   */
   readonly densityCap: number
 }
 
