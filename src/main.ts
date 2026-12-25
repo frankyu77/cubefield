@@ -15,7 +15,7 @@ const MAX_FRAME_MS = 250
 
 const config = defaultConfig
 // Choosing a seed is the one place randomness is allowed; the simulation itself is pure.
-const seed = Math.floor(Math.random() * 0x1_0000_0000)
+let seed = Math.floor(Math.random() * 0x1_0000_0000)
 
 let previous = createRun(seed, config)
 let current = previous
@@ -47,7 +47,11 @@ try {
 const clock = createFixedClock(config.stepSeconds * 1000, MAX_FRAME_MS)
 const keyboard = createKeyboard(window)
 const stageTitle = createStageTitle(document.body)
-const devMode = isDevModeEnabled() ? createDevMode(document.body, config, restartAt) : undefined
+const devMode = isDevModeEnabled()
+  ? createDevMode(document.body, config, restartAt, () => {
+      seed = Math.floor(Math.random() * 0x1_0000_0000)
+    })
+  : undefined
 
 let lastFrameAt: number | undefined
 // While the tab is hidden no frames run; start timing afresh on return so the

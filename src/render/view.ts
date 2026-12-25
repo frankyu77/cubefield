@@ -1,14 +1,9 @@
 import * as THREE from 'three'
 import { cubeAt, stageAt, type RunState } from '../sim/index.ts'
 import { STAGE_PALETTES } from './palettes.ts'
+import { COLUMNS_EACH_SIDE, ROWS_AHEAD, ROWS_BEHIND, SIDE_FADE_START_FRACTION } from './visible-window.ts'
 
 const SHIP_COLOR = 0x5ee6d0
-
-/** How many cell rows ahead of the ship are drawn, and how many behind (still on screen past the ship). */
-const ROWS_AHEAD = 60
-const ROWS_BEHIND = 2
-/** How many cell columns are drawn to each side of the ship. */
-const COLUMNS_EACH_SIDE = 20
 
 const CAMERA_FOV_DEGREES = 70
 /** Extra field of view at top speed, scaled by how far speed has risen from the start speed. */
@@ -22,13 +17,6 @@ const CAMERA_NEAR = 0.1
 /** The ground is a large plane that slides sideways with the camera, so it never runs out. */
 const GROUND_SIZE = 2000
 
-/**
- * Sideways fade: the field is only drawn COLUMNS_EACH_SIDE cells to each side, but the
- * camera sees much wider. Cubes and ground fade into the sky colour from this fraction of
- * that half-width, and are fully faded at its edge, so the visible field is exactly the
- * drawn one (ADR 0001's visible width) and cubes never pop in at the sides.
- */
-const SIDE_FADE_START_FRACTION = 0.55
 
 /** Fog starts at this fraction of its far limit, where it becomes fully opaque. */
 const FOG_NEAR_FRACTION = 0.35
