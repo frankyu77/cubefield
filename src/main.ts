@@ -1,8 +1,13 @@
 import './style.css'
 import { createFixedClock } from './game/clock.ts'
 import { createKeyboard } from './game/keyboard.ts'
+import { cssColor, STAGE_PALETTES } from './render/palettes.ts'
+import { createStageTitle } from './render/stage-title.ts'
 import { createView } from './render/view.ts'
 import { createRun, defaultConfig, step } from './sim/index.ts'
+
+// The page background is the first stage's sky; palettes.ts is its only source.
+document.documentElement.style.setProperty('--sky', cssColor(STAGE_PALETTES[0].sky))
 
 /** Longest frame the clock will count; see createFixedClock. */
 const MAX_FRAME_MS = 250
@@ -35,6 +40,7 @@ try {
 
 const clock = createFixedClock(config.stepSeconds * 1000, MAX_FRAME_MS)
 const keyboard = createKeyboard(window)
+const stageTitle = createStageTitle(document.body)
 
 let lastFrameAt: number | undefined
 // While the tab is hidden no frames run; start timing afresh on return so the
@@ -47,7 +53,9 @@ function frame(now: number) {
   lastFrameAt = now
   for (let i = 0; i < steps && !current.crashed; i++) {
     previous = current
-    current = step(current, keyboard.input()).state
+    const result = step(current, keyboard.input())
+    current = result.state
+    for (const event of result.events) if (event.type === 'stageStart') stageTitle.show(event.stage)
   }
   // A crash freezes the run where it happened; reloading the page starts a new one.
   view.draw(previous, current, current.crashed ? 1 : alpha)

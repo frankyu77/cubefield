@@ -1,10 +1,8 @@
 import * as THREE from 'three'
-import { cubeAt, type RunState } from '../sim/index.ts'
+import { cubeAt, stageAt, type RunState } from '../sim/index.ts'
+import { STAGE_PALETTES } from './palettes.ts'
 
-const SKY_COLOR = 0x0b1026
-const GROUND_COLOR = 0x1a2350
 const SHIP_COLOR = 0x5ee6d0
-const CUBE_COLOR = 0xff7a59
 
 /** How many cell rows ahead of the ship are drawn, and how many behind (still on screen past the ship). */
 const ROWS_AHEAD = 60
@@ -13,6 +11,8 @@ const ROWS_BEHIND = 2
 const COLUMNS_EACH_SIDE = 20
 
 const CAMERA_FOV_DEGREES = 70
+/** Extra field of view at top speed, scaled by how far speed has risen from the start speed. */
+const CAMERA_FOV_WIDEN_DEGREES = 12
 const CAMERA_HEIGHT = 2.2
 /** How far behind the ship the camera sits. */
 const CAMERA_DISTANCE_BEHIND = 6
@@ -30,6 +30,9 @@ const GROUND_SIZE = 2000
  */
 const SIDE_FADE_START_FRACTION = 0.55
 
+/** Fog starts at this fraction of its far limit, where it becomes fully opaque. */
+const FOG_NEAR_FRACTION = 0.35
+
 /** Ship model: a flat three-sided wedge pointing down the field. */
 const SHIP_LENGTH = 1.6
 const SHIP_HALF_WIDTH = 0.6
@@ -43,6 +46,7 @@ export interface View {
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+const smoothstep = (t: number) => t * t * (3 - 2 * t)
 
 /** Uniforms shared by every material the sideways fade applies to. */
 interface SideFade {
@@ -95,8 +99,13 @@ export function createView(container: HTMLElement): View {
   container.appendChild(renderer.domElement)
 
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(SKY_COLOR)
-  scene.add(new THREE.HemisphereLight(0xbfd4ff, GROUND_COLOR, 1.2))
+  const sky = new THREE.Color(STAGE_PALETTES[0].sky)
+  scene.background = sky
+  // Fog in the sky colour hides where the drawn field ends ahead; its distances follow the cell size.
+  const fog = new THREE.Fog(sky)
+  fog.color = sky // Fog copies its colour; share the sky's instead so the fog follows the blend
+  scene.fog = fog
+  scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a2350, 1.2))
   const sun = new THREE.DirectionalLight(0xffffff, 1.6)
   sun.position.set(-3, 8, 4)
   scene.add(sun)
@@ -109,10 +118,10 @@ export function createView(container: HTMLElement): View {
     centerX: { value: 0 },
     start: { value: 0 },
     end: { value: 0 },
-    color: { value: new THREE.Color(SKY_COLOR) },
+    color: { value: sky }, // the same Color object, so the fade follows the sky as it blends
   }
 
-  const groundMaterial = new THREE.MeshLambertMaterial({ color: GROUND_COLOR })
+  const groundMaterial = new THREE.MeshLambertMaterial({ color: STAGE_PALETTES[0].ground })
   applySideFade(groundMaterial, sideFade)
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE), groundMaterial)
   ground.rotation.x = -Math.PI / 2
@@ -128,11 +137,22 @@ export function createView(container: HTMLElement): View {
   const rows = ROWS_AHEAD + ROWS_BEHIND + 1
   const columns = COLUMNS_EACH_SIDE * 2 + 1
   // A unit box, scaled per instance to each cube's footprint, so the view needs no sizes up front.
-  const cubeMaterial = new THREE.MeshLambertMaterial({ color: CUBE_COLOR })
+  const cubeMaterial = new THREE.MeshLambertMaterial({ color: STAGE_PALETTES[0].cube })
   applySideFade(cubeMaterial, sideFade)
   const cubes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), cubeMaterial, rows * columns)
   cubes.frustumCulled = false // instances span the whole field; the mesh's own bounds don't
   scene.add(cubes)
+  const fromColor = new THREE.Color()
+  const toColor = new THREE.Color()
+  /** Sets `target` to the stage's colour, blending in from the previous stage's over its blend window. */
+  const blendStageColor = (target: THREE.Color, key: 'sky' | 'ground' | 'cube', distance: number, current: RunState) => {
+    const stage = stageAt(distance, current.config)
+    const count = STAGE_PALETTES.length
+    const to = STAGE_PALETTES[stage.palette % count]
+    // The first stage has nothing to blend from.
+    const from = stage.index === 0 ? to : STAGE_PALETTES[(stage.palette + count - 1) % count]
+    target.lerpColors(fromColor.setHex(from[key]), toColor.setHex(to[key]), smoothstep(stage.progress))
+  }
   const placement = new THREE.Matrix4()
   const cubeScale = new THREE.Vector3()
   const cubePosition = new THREE.Vector3()
@@ -150,14 +170,30 @@ export function createView(container: HTMLElement): View {
       const distance = lerp(previous.distance, current.distance, alpha)
       const shipX = lerp(previous.shipX, current.shipX, alpha)
       const tilt = lerp(previous.tilt, current.tilt, alpha)
-      const { cellSize } = current.config
+      const { cellSize, startSpeed, topSpeed } = current.config
 
       if (farLimitForCellSize !== cellSize) {
         // The furthest drawn row's far face is at most ROWS_AHEAD + 1 cells ahead of the
         // ship; reach two cells past that, measured from the camera behind the ship.
         camera.far = (ROWS_AHEAD + 3) * cellSize + CAMERA_DISTANCE_BEHIND
         camera.updateProjectionMatrix()
+        // Every row up to ROWS_AHEAD - 1 cells ahead is always drawn; the fog is opaque by there.
+        fog.far = (ROWS_AHEAD - 1) * cellSize + CAMERA_DISTANCE_BEHIND
+        fog.near = FOG_NEAR_FRACTION * fog.far
         farLimitForCellSize = cellSize
+      }
+
+      blendStageColor(sky, 'sky', distance, current)
+      blendStageColor(groundMaterial.color, 'ground', distance, current)
+      blendStageColor(cubeMaterial.color, 'cube', distance, current)
+
+      // The view widens a little as speed rises, which makes the speed felt.
+      const speed = lerp(previous.speed, current.speed, alpha)
+      const rise = topSpeed > startSpeed ? (speed - startSpeed) / (topSpeed - startSpeed) : 0
+      const fov = CAMERA_FOV_DEGREES + CAMERA_FOV_WIDEN_DEGREES * Math.min(1, Math.max(0, rise))
+      if (Math.abs(camera.fov - fov) > 0.01) {
+        camera.fov = fov
+        camera.updateProjectionMatrix()
       }
 
       // The ship sits at depth 0; a cube's distance ahead becomes depth -z on screen (ADR 0001).

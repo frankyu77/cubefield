@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createRun, cubeAt, defaultConfig, pathHitsCube, step, type Config, type CubeFootprint, type RunState } from './index.ts'
 
-const config: Config = { ...defaultConfig, openingLength: 0, density: 0.12, forwardSpeed: 30 }
+const config: Config = { ...defaultConfig, openingLength: 0, stageDensities: [0.12], densityCap: 0.12, startSpeed: 30, topSpeed: 30 }
 const r = config.shipRadius
 
 /** Whether any cube other than `target`, in rows 0..lastRow, reaches into the sideways band minX..maxX. */
@@ -97,7 +97,7 @@ describe('crash', () => {
 
 describe('cube-free opening', () => {
   it('holds no cubes before the opening length', () => {
-    const withOpening: Config = { ...defaultConfig, density: 1, openingLength: 150 }
+    const withOpening: Config = { ...defaultConfig, stageDensities: [1], densityCap: 1, openingLength: 150 }
     for (let cz = 0; cz * withOpening.cellSize < 200; cz++) {
       for (let cx = -20; cx < 20; cx++) {
         const cube = cubeAt(1, cx, cz, withOpening)
@@ -107,7 +107,7 @@ describe('cube-free opening', () => {
   })
 
   it('lets a ship fly straight through it, and crash in a full field right after', () => {
-    const full: Config = { ...defaultConfig, density: 1, openingLength: 150 }
+    const full: Config = { ...defaultConfig, stageDensities: [1], densityCap: 1, openingLength: 150 }
     let run = createRun(5, full)
     while (!run.crashed && run.distance < 400) run = step(run, 'none').state
     expect(run.crashed).toBe(true)
@@ -119,7 +119,7 @@ describe('field edges', () => {
   // Value: protects=crash detection left of x = 0 (negative cell indices); fails_when=cell lookup rounds toward zero (trunc) or skips negative cells; why_new=every crash test uses cubes in cell column 0 with the ship on the right; seam=none; no_claim=exact crash distance
   it('crashes into a cube in a negative cell column', () => {
     // Density 1: cell column -1 spans x -4..0 and its 2.4-wide cube always covers x = -2; row 1 always holds one by z 8.
-    const full: Config = { ...defaultConfig, density: 1, openingLength: 0 }
+    const full: Config = { ...defaultConfig, stageDensities: [1], densityCap: 1, openingLength: 0 }
     let run = createRun(3, full, { shipX: -2 })
     while (!run.crashed && run.distance < 8) run = step(run, 'none').state
     expect(run.crashed).toBe(true)
@@ -127,7 +127,7 @@ describe('field edges', () => {
 
   // Value: protects=the first row at the opening length holding cubes; fails_when=the opening check becomes <= (or the opening is extended a row); why_new=the opening tests only assert no cube before 150 and a crash somewhere after; seam=none; no_claim=cube offsets
   it('lets the row that starts exactly at the opening length hold cubes', () => {
-    const full: Config = { ...defaultConfig, density: 1, openingLength: 148 }
+    const full: Config = { ...defaultConfig, stageDensities: [1], densityCap: 1, openingLength: 148 }
     // Row 37 starts at z = 37 × 4 = 148: the first row allowed. Row 36 starts at 144.
     expect(cubeAt(1, 0, 37, full)).not.toBeNull()
     expect(cubeAt(1, 0, 36, full)).toBeNull()

@@ -13,10 +13,12 @@ export interface Config {
   readonly maxLateralVelocity: number
   /** Tilt of the ship at maximum sideways velocity; tilt scales with sideways velocity. */
   readonly maxTilt: number
-  /** Speed the field streams toward the ship. Fixed for now; a distance-based curve comes with stages. */
-  readonly forwardSpeed: number
-  /** Share of cells holding a cube. One fixed value for now; it becomes per-stage with stages. */
-  readonly density: number
+  /** Speed the field streams toward the ship at the start of a run. */
+  readonly startSpeed: number
+  /** Highest speed; reached at the end of the ramp and kept from then on. */
+  readonly topSpeed: number
+  /** Distance over which speed rises from start to top speed, along a curve level at both ends. */
+  readonly speedRampLength: number
   /** Width and depth of one cell. */
   readonly cellSize: number
   /** Width and depth of one cube; smaller than a cell so it can sit at an offset inside it. */
@@ -25,6 +27,17 @@ export interface Config {
   readonly shipRadius: number
   /** Distance at the start of a run that holds no cubes. */
   readonly openingLength: number
+  /** Length of one stage. */
+  readonly stageLength: number
+  /** Distance at the start of each stage over which its colours blend in. */
+  readonly stageBlendLength: number
+  /**
+   * The hand-picked stages' densities, in order. After the last one the stages'
+   * colours cycle from the first, and density stays at the cap.
+   */
+  readonly stageDensities: readonly number[]
+  /** Highest density any stage may have. */
+  readonly densityCap: number
 }
 
 export const defaultConfig: Config = {
@@ -34,10 +47,16 @@ export const defaultConfig: Config = {
   lateralDrag: 180,
   maxLateralVelocity: 18,
   maxTilt: 0.5,
-  forwardSpeed: 40,
-  density: 0.12,
+  startSpeed: 40,
+  topSpeed: 100,
+  // The ramp ends with stage 6, so later stages differ only in colour and run at top speed.
+  speedRampLength: 6000,
   cellSize: 4,
   cubeSize: 2.4,
   shipRadius: 0.6,
   openingLength: 150,
+  stageLength: 1000,
+  stageBlendLength: 100,
+  stageDensities: [0.08, 0.1, 0.12, 0.14, 0.16, 0.18],
+  densityCap: 0.18,
 }

@@ -1,12 +1,16 @@
 import { pathHitsCube, type Point } from './collision.ts'
 import type { Config } from './config.ts'
 import { cubeAt } from './field.ts'
+import { stageAt } from './stage.ts'
 
 /** The player's input for one simulation step. */
 export type Input = 'left' | 'none' | 'right'
 
 /** Something that happened during a step, for screens and sound to react to. */
-export type SimEvent = { readonly type: 'crash' }
+export type SimEvent =
+  | { readonly type: 'crash' }
+  /** The ship has reached a new stage; `stage` counts from 0, so the first one reported is 1. */
+  | { readonly type: 'stageStart'; readonly stage: number }
 
 export interface RunState {
   readonly config: Config
@@ -29,12 +33,19 @@ export interface RunStart {
   readonly shipX?: number
 }
 
+/** Speed at a distance: start speed rising smoothly (level at both ends) to top speed over the ramp. */
+function speedAt(distance: number, config: Config): number {
+  const t = Math.min(1, Math.max(0, distance / config.speedRampLength))
+  const eased = t * t * (3 - 2 * t)
+  return config.startSpeed + (config.topSpeed - config.startSpeed) * eased
+}
+
 export function createRun(seed: number, config: Config, start: RunStart = {}): RunState {
   return {
     config,
     seed: seed >>> 0,
     distance: 0,
-    speed: config.forwardSpeed,
+    speed: speedAt(0, config),
     score: 0,
     shipX: start.shipX ?? 0,
     shipVelocityX: 0,
@@ -85,6 +96,14 @@ function collidesAlong(seed: number, from: Point, to: Point, config: Config): bo
   return false
 }
 
+function stepEvents(fromDistance: number, toDistance: number, crashed: boolean, config: Config): SimEvent[] {
+  const events: SimEvent[] = []
+  const stage = stageAt(toDistance, config).index
+  if (stage > stageAt(fromDistance, config).index) events.push({ type: 'stageStart', stage })
+  if (crashed) events.push({ type: 'crash' })
+  return events
+}
+
 /** Advances a run by one fixed step. Never changes the state it is given. A crashed run stays as it is. */
 export function step(state: RunState, input: Input): { state: RunState; events: SimEvent[] } {
   if (state.crashed) return { state, events: [] }
@@ -97,12 +116,13 @@ export function step(state: RunState, input: Input): { state: RunState; events: 
     state: {
       ...state,
       distance,
+      speed: speedAt(distance, config),
       score: Math.floor(distance),
       shipVelocityX,
       shipX,
       tilt: (shipVelocityX / config.maxLateralVelocity) * config.maxTilt,
       crashed,
     },
-    events: crashed ? [{ type: 'crash' }] : [],
+    events: stepEvents(state.distance, distance, crashed, config),
   }
 }
