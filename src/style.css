@@ -42,3 +42,18 @@ canvas {
 .stage-title.visible {
   opacity: 1;
 }
+
+/* Dev mode only (see src/game/dev-mode.ts): a small readout in the corner. */
+.dev-readout {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  font: 0.8125rem/1.4 ui-monospace, monospace;
+  color: #e6ecff;
+  background: rgb(0 0 0 / 0.45);
+  border-radius: 4px;
+  pointer-events: none;
+  white-space: pre;
+}

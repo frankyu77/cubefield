@@ -27,6 +27,11 @@ export interface Config {
   readonly shipRadius: number
   /** Distance at the start of a run that holds no cubes. */
   readonly openingLength: number
+  /**
+   * Distance the run starts at: 0 in normal play. Dev mode starts later to jump to a
+   * stage (createRun sets it); the opening is measured from here.
+   */
+  readonly startDistance: number
   /** Length of one stage. */
   readonly stageLength: number
   /** Distance at the start of each stage over which its colours blend in. */
@@ -59,6 +64,7 @@ export const defaultConfig: Config = {
   cubeSize: 2.4,
   shipRadius: 0.6,
   openingLength: 150,
+  startDistance: 0,
   stageLength: 1000,
   stageBlendLength: 100,
   stageDensities: [0.08, 0.1, 0.12, 0.14, 0.16, 0.18],

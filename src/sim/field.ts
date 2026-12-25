@@ -51,19 +51,22 @@ export interface CubeFootprint {
 }
 
 /**
- * The cube in a cell, if any, placed in world units. Cells in rows that begin
- * inside the cube-free opening never hold a cube; other rows use the density of
- * the stage they begin in.
+ * The cube in a cell, if any, placed in world units. Cells in rows that begin before
+ * the end of the run's cube-free opening (measured from its start distance) never
+ * hold a cube; other rows use the density of the stage they begin in.
  */
 export function cubeAt(
   seed: number,
   cellX: number,
   cellZ: number,
-  config: Pick<Config, 'cellSize' | 'cubeSize' | 'openingLength' | 'stageLength' | 'stageBlendLength' | 'stageDensities' | 'densityCap'>,
+  config: Pick<
+    Config,
+    'cellSize' | 'cubeSize' | 'openingLength' | 'startDistance' | 'stageLength' | 'stageBlendLength' | 'stageDensities' | 'densityCap'
+  >,
 ): CubeFootprint | null {
   const { cellSize, cubeSize } = config
   const rowStart = cellZ * cellSize
-  if (rowStart < config.openingLength) return null
+  if (rowStart < config.startDistance + config.openingLength) return null
   const cell = cellAt(seed, cellX, cellZ, stageDensity(stageAt(rowStart, config).index, config))
   if (!cell) return null
   const halfSize = cubeSize / 2

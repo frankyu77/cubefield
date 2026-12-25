@@ -67,3 +67,9 @@ _Avoid_: High score, record
 **Seed**:
 The number that determines a run's whole field. Two runs with the same seed have the same field.
 _Avoid_: Map ID, level code
+
+## Development
+
+**Dev mode**:
+A developer-only way to play: number keys restart the run at a chosen stage on the same seed, and a readout shows the run's stage, distance, speed and density. Off in normal play.
+_Avoid_: Debug mode, cheat mode, level select

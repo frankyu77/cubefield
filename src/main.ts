@@ -1,5 +1,6 @@
 import './style.css'
 import { createFixedClock } from './game/clock.ts'
+import { createDevMode, isDevModeEnabled } from './game/dev-mode.ts'
 import { createKeyboard } from './game/keyboard.ts'
 import { cssColor, STAGE_PALETTES } from './render/palettes.ts'
 import { createStageTitle } from './render/stage-title.ts'
@@ -18,6 +19,11 @@ const seed = Math.floor(Math.random() * 0x1_0000_0000)
 
 let previous = createRun(seed, config)
 let current = previous
+
+/** Starts the run again on the same seed at `distance` (dev mode only; normal play starts at 0). */
+function restartAt(distance: number) {
+  previous = current = createRun(seed, config, { distance })
+}
 
 /** Explains a browser that can't start WebGL, instead of leaving a blank page. */
 function showWebGLUnavailable() {
@@ -41,6 +47,7 @@ try {
 const clock = createFixedClock(config.stepSeconds * 1000, MAX_FRAME_MS)
 const keyboard = createKeyboard(window)
 const stageTitle = createStageTitle(document.body)
+const devMode = isDevModeEnabled() ? createDevMode(document.body, config, restartAt) : undefined
 
 let lastFrameAt: number | undefined
 // While the tab is hidden no frames run; start timing afresh on return so the
@@ -59,6 +66,7 @@ function frame(now: number) {
   }
   // A crash freezes the run where it happened; reloading the page starts a new one.
   view.draw(previous, current, current.crashed ? 1 : alpha)
+  devMode?.update(current)
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

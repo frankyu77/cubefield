@@ -33,6 +33,11 @@ export interface RunState {
 export interface RunStart {
   /** Sideways position the ship starts at. Defaults to 0. */
   readonly shipX?: number
+  /**
+   * Distance the run starts at, for dev mode to jump to a stage. Defaults to 0. Speed,
+   * stage and density follow from it as in any run, and the opening starts there.
+   */
+  readonly distance?: number
 }
 
 /** Speed at a distance: start speed rising smoothly (level at both ends) to top speed over the ramp. */
@@ -43,13 +48,15 @@ function speedAt(distance: number, config: Config): number {
 }
 
 export function createRun(seed: number, config: Config, start: RunStart = {}): RunState {
+  const distance = start.distance ?? config.startDistance
+  const runConfig = distance === config.startDistance ? config : { ...config, startDistance: distance }
   return {
-    config,
+    config: runConfig,
     seed: seed >>> 0,
-    distance: 0,
-    speed: speedAt(0, config),
-    stage: stageAt(0, config).index,
-    score: 0,
+    distance,
+    speed: speedAt(distance, runConfig),
+    stage: stageAt(distance, runConfig).index,
+    score: Math.floor(distance),
     shipX: start.shipX ?? 0,
     shipVelocityX: 0,
     tilt: 0,
