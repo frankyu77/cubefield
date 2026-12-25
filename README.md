@@ -1,6 +1,6 @@
 # Driftfield
 
-An endless arcade game: steer a ship sideways through a field of cubes streaming toward you, at a speed that keeps rising.
+An endless arcade game: steer a ship sideways through a field of cubes streaming toward you, at a speed that rises to a top speed of 100 by 6000 units.
 
 ```sh
 npm install
