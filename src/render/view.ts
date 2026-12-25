@@ -13,6 +13,16 @@ const CAMERA_HEIGHT = 2.2
 const CAMERA_DISTANCE_BEHIND = 6
 /** How far ahead of the ship the camera looks. */
 const CAMERA_LOOK_AHEAD = 20
+
+/**
+ * Banking, visual only (the simulation is untouched): the ship rolls and the camera banks the
+ * horizon with sideways velocity, eased in and out so motion looks fluid even though the
+ * ship's velocity stops in a few hundredths of a second.
+ */
+const SHIP_BANK_RADIANS = 0.6 // at full sideways velocity
+const CAMERA_BANK_RADIANS = 0.12
+/** Time constant of the easing: the bank covers about 63% of a change in this long. */
+const BANK_EASE_SECONDS = 0.12
 const CAMERA_NEAR = 0.1
 /** The ground is a large plane that slides sideways with the camera, so it never runs out. */
 const GROUND_SIZE = 2000
@@ -103,6 +113,9 @@ export function createView(container: HTMLElement): View {
   // The far limit depends on the run's cell size, so it is set on the first draw.
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEGREES, window.innerWidth / window.innerHeight, CAMERA_NEAR)
   let farLimitForCellSize: number | undefined
+  /** Eased sideways velocity as a fraction of the maximum (-1..1): render-only state. */
+  let bank = 0
+  let lastDrawAt: number | undefined
 
   const sideFade: SideFade = {
     centerX: { value: 0 },
@@ -160,8 +173,15 @@ export function createView(container: HTMLElement): View {
     draw(previous, current, alpha) {
       const distance = lerp(previous.distance, current.distance, alpha)
       const shipX = lerp(previous.shipX, current.shipX, alpha)
-      const tilt = lerp(previous.tilt, current.tilt, alpha)
-      const { cellSize, startSpeed, topSpeed } = current.config
+      const velocityX = lerp(previous.shipVelocityX, current.shipVelocityX, alpha)
+      const { cellSize, startSpeed, topSpeed, maxLateralVelocity } = current.config
+
+      // Ease the bank toward the current sideways velocity, frame-rate independently.
+      const now = performance.now()
+      const elapsed = lastDrawAt === undefined ? 0 : Math.min(0.1, (now - lastDrawAt) / 1000)
+      lastDrawAt = now
+      const target = Math.max(-1, Math.min(1, velocityX / maxLateralVelocity))
+      bank += (target - bank) * (1 - Math.exp(-elapsed / BANK_EASE_SECONDS))
 
       if (farLimitForCellSize !== cellSize) {
         // The furthest drawn row's far face is at most ROWS_AHEAD + 1 cells ahead of the
@@ -190,10 +210,11 @@ export function createView(container: HTMLElement): View {
 
       // The ship sits at depth 0; a cube's distance ahead becomes depth -z on screen (ADR 0001).
       ship.position.x = shipX
-      ship.rotation.z = -tilt // positive tilt (moving right) leans the ship right
+      ship.rotation.z = -SHIP_BANK_RADIANS * bank // moving right banks the ship right
 
       camera.position.set(shipX, CAMERA_HEIGHT, CAMERA_DISTANCE_BEHIND)
       camera.lookAt(shipX, 0, -CAMERA_LOOK_AHEAD)
+      camera.rotateZ(-CAMERA_BANK_RADIANS * bank) // bank the horizon the same way, more gently
       ground.position.x = shipX
 
       // The drawn columns always reach at least COLUMNS_EACH_SIDE cells from the ship on each

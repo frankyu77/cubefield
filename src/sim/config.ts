@@ -51,10 +51,12 @@ export interface Config {
 
 export const defaultConfig: Config = {
   stepSeconds: 1 / 60,
-  // 3 u/s per step either way: full sideways velocity in 0.1 s, a stop in 0.1 s after 0.75 units of drift.
-  lateralAccel: 180,
-  lateralDrag: 180,
-  maxLateralVelocity: 18,
+  // Precise steering (tuned with npm run bot): full sideways velocity in 0.033 s, a stop in
+  // 0.033 s after 0.05 units of drift, a 100 ms tap moves 1.15 units (0.29 of a cell). A key
+  // pressed a little late costs little, so small timing errors don't kill.
+  lateralAccel: 360,
+  lateralDrag: 540,
+  maxLateralVelocity: 12,
   maxTilt: 0.5,
   startSpeed: 40,
   topSpeed: 100,
