@@ -43,10 +43,14 @@ export interface Config {
   readonly stageDensities: readonly number[]
   /**
    * Highest density any stage may have, and the density of every stage after the last
-   * hand-picked one. Calibrated by the fairness search (#7): re-run the calibration
-   * whenever steering, the ship's hitbox, cube size or the speed curve changes.
+   * hand-picked one. Chosen for play; it must stay at or under the fairness ceiling.
    */
   readonly densityCap: number
+  /**
+   * Highest density the field may ever have and still leave a way through: one step below
+   * the highest density the fairness search passes at top speed (npm run calibrate).
+   */
+  readonly fairnessCeiling: number
 }
 
 export const defaultConfig: Config = {
@@ -72,4 +76,14 @@ export const defaultConfig: Config = {
   // 30% sparser than the first tuning (0.08 … 0.18), keeping the same rise from stage to stage.
   stageDensities: [0.056, 0.07, 0.084, 0.098, 0.112, 0.126],
   densityCap: 0.126,
+  // From npm run calibrate (200 seeds per density at top speed): 16% is the highest density
+  // that passes 99.5% with every lower one passing too, so the ceiling is one step below.
+  // Each search starts as a run does, at rest with the 150-unit cube-free opening ahead (so
+  // the ship can already be moving when the cubes begin), then must clear 500 units of cubes.
+  // Re-run the calibration whenever steering, the ship's hitbox, cube size or the speed
+  // curve changes. Known limitation (ADR 0001): the search sees the whole 500 units ahead,
+  // but the player sees only about 60 cells, so a path it finds may need foresight no
+  // player has; the step below the highest pass and the play densities' margin under this
+  // ceiling only partly cover that.
+  fairnessCeiling: 0.15,
 }

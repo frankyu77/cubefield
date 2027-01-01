@@ -9,6 +9,6 @@ The ship stays at depth 0 and moves only sideways, while the field streams towar
 
 ## Consequences
 
-- No cell can depend on its neighbours, so generation can't guarantee a way through. Fairness is measured instead: a test runs a reachability search over many seeds at top speed and maximum density, and the density cap is calibrated against it. The search is limited to ±20 cells to the side, the visible width, because a path through gaps the player can't see isn't fair.
-- **Known limitation:** the search knows the whole stretch ahead, but the player sees only about 60 cells ahead. A path the search finds may need foresight no player has. This is covered only partly, by setting the cap one step below the highest density that passes.
+- No cell can depend on its neighbours, so generation can't guarantee a way through. Fairness is measured instead: a test runs a reachability search over many seeds at top speed and maximum density, and a fairness ceiling is calibrated against it. The density stages actually use is chosen for play (with a playability bot) and must stay at or under that ceiling; the two are separate so calibration can't make the game denser than play-testing allows. The search is limited to ±20 cells to the side, the visible width, because a path through gaps the player can't see isn't fair.
+- **Known limitation:** the search knows the whole stretch ahead, but the player sees only about 60 cells ahead. A path the search finds may need foresight no player has. This is covered only partly, by setting the ceiling one step below the highest density that passes, and by keeping play densities well under it.
 - Anything that reads the field (rendering, collision, the fairness search) asks for cells by coordinates and never stores a list of cubes.

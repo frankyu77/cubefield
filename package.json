@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc && tsc -p scripts",
-    "bot": "node scripts/bot.ts"
+    "bot": "node scripts/bot.ts",
+    "test:fairness": "node scripts/fairness.ts test",
+    "calibrate": "node scripts/fairness.ts calibrate"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
