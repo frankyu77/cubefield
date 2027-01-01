@@ -79,7 +79,8 @@ export const defaultConfig: Config = {
   // From npm run calibrate (200 seeds per density at top speed): 16% is the highest density
   // that passes 99.5% with every lower one passing too, so the ceiling is one step below.
   // Each search starts as a run does, at rest with the 150-unit cube-free opening ahead (so
-  // the ship can already be moving when the cubes begin), then must clear 500 units of cubes.
+  // the ship can already be moving when the cubes begin), then must clear 500 units of cubes
+  // without leaving the fully visible width around its start (where the side fade begins).
   // Re-run the calibration whenever steering, the ship's hitbox, cube size or the speed
   // curve changes. Known limitation (ADR 0001): the search sees the whole 500 units ahead,
   // but the player sees only about 60 cells, so a path it finds may need foresight no

@@ -1,14 +1,28 @@
+import { fullyVisibleHalfWidth } from '../render/visible-window.ts'
 import { createRun, step, type Config, type Input, type RunState } from '../sim/index.ts'
 
+/** How far past the cube-free opening a search has to get: the stretch of cubes each seed is tested on. */
+export const FAIRNESS_STRETCH = 500
+
 export interface SearchOptions {
-  /** Distance the search starts at. Defaults to one chosen by the seed, past the cube-free opening. */
+  /** Distance the search starts at. Defaults to one chosen by the seed, past the game's cube-free opening. */
   readonly startDistance?: number
   /** Sideways position the ship starts at, at rest. Defaults to one chosen by the seed. */
   readonly shipX?: number
-  /** How far the ship has to get. Defaults to 500. */
+  /**
+   * How far from its start the ship has to get. Defaults to the config's cube-free opening
+   * (measured from the start, as in a run) plus FAIRNESS_STRETCH of cubes after it.
+   */
   readonly length?: number
-  /** How far to either side of its start the ship may go, in cells: the visible width (ADR 0001). Defaults to 20. */
-  readonly halfWidthCells?: number
+}
+
+export interface SearchResult {
+  /** Whether any way through covers the whole length. */
+  readonly passed: boolean
+  /** The furthest distance any surviving state reached. */
+  readonly reached: number
+  /** How many states the search kept, over all its steps: the work it did. */
+  readonly explored: number
 }
 
 const INPUTS: readonly Input[] = ['left', 'none', 'right']
@@ -35,34 +49,41 @@ function mix(seed: number, salt: number): number {
 }
 
 /**
- * Whether any way through exists: a breadth-first search, one simulation step at a time,
- * through the game's own `step` (so its steering and collision), trying left, none and
- * right at every step and merging states with nearly the same sideways position and
- * velocity. The ship starts at rest and must cover `length` without crashing or leaving
- * the visible width around its start. The run's config applies as given, including its
- * cube-free opening, measured from the start.
+ * Searches for a way through: breadth first, one simulation step at a time, through the
+ * game's own `step` (so its steering and collision), trying left, none and right at every
+ * step and merging states with nearly the same sideways position and velocity. The ship
+ * starts at rest and must cover the length without crashing or leaving the fully visible
+ * width around its start (where the view's side fade begins, ADR 0001). The config
+ * applies as given, including its cube-free opening, measured from the start.
  */
-export function pathExists(seed: number, config: Config, options: SearchOptions = {}): boolean {
+export function searchWayThrough(seed: number, config: Config, options: SearchOptions = {}): SearchResult {
   const start = options.startDistance ?? SEEDED_START_MIN + (mix(seed, 1) % SEEDED_START_RANGE)
   const shipX = options.shipX ?? ((mix(seed, 2) % (2 * SEEDED_X_RANGE_CELLS + 1)) - SEEDED_X_RANGE_CELLS) * config.cellSize
-  const goal = start + (options.length ?? 500)
-  const bound = (options.halfWidthCells ?? 20) * config.cellSize
+  const goal = start + (options.length ?? config.openingLength + FAIRNESS_STRETCH)
+  const bound = fullyVisibleHalfWidth(config.cellSize)
 
   let states: RunState[] = [createRun(seed, config, { distance: start, shipX })]
-  while (states.length > 0) {
+  let explored = 0
+  while (true) {
     const next = new Map<string, RunState>()
     for (const state of states) {
       for (const input of INPUTS) {
         const moved = step(state, input).state
         if (moved.crashed || Math.abs(moved.shipX - shipX) > bound) continue
-        if (moved.distance >= goal) return true
+        if (moved.distance >= goal) return { passed: true, reached: moved.distance, explored }
         const key = `${Math.round(moved.shipX / MERGE_X)},${Math.round(moved.shipVelocityX / MERGE_VELOCITY)}`
         if (!next.has(key)) next.set(key, moved)
       }
     }
+    if (next.size === 0) return { passed: false, reached: states[0].distance, explored }
+    explored += next.size
     states = [...next.values()]
   }
-  return false
+}
+
+/** Whether any way through exists (see searchWayThrough). */
+export function pathExists(seed: number, config: Config, options: SearchOptions = {}): boolean {
+  return searchWayThrough(seed, config, options).passed
 }
 
 /**
@@ -80,11 +101,8 @@ export interface PassRate {
   readonly failing: readonly number[]
 }
 
-/**
- * How many seeds leave a way through. Each search starts as a run does, at rest with the
- * config's cube-free opening ahead, then must get through 500 units of cubes after it.
- */
+/** How many seeds leave a way through, each searched with pathExists's defaults. */
 export function passRate(seeds: readonly number[], config: Config): PassRate {
-  const failing = seeds.filter((seed) => !pathExists(seed, config, { length: config.openingLength + 500 }))
+  const failing = seeds.filter((seed) => !pathExists(seed, config))
   return { rate: seeds.length === 0 ? 1 : 1 - failing.length / seeds.length, failing }
 }

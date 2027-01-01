@@ -9,15 +9,16 @@
  * - human: sees only the visible window (rows ahead, and sideways only up to where the
  *   side fade begins), remembers cells it has seen, and its inputs land 9 steps (150 ms)
  *   after it chooses them.
- * - perfect: knows every cell and reacts instantly. It searches the whole stage up front
- *   through the real step, so it survives whenever any path gets through (up to its beam
- *   width), which separates an unfair field from a too-fast one.
+ * - perfect: knows every cell and reacts instantly. It is the fairness search
+ *   (src/fairness/search.ts) over the whole stage, so it survives whenever any way through
+ *   stays within the fully visible width around its start, which separates an unfair
+ *   field from a too-fast one.
  * A stage starts at dev mode's start distance for it and counts as survived when the run
  * reaches the end of that stage. Seeds are 1..N, so every run is reproducible.
  */
-import { availableParallelism } from 'node:os'
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
+import { searchWayThrough } from '../src/fairness/search.ts'
 import { devStartDistance } from '../src/game/dev-mode.ts'
+import { isMainThread, runInWorkers, serveJobs } from './worker-pool.ts'
 import { ROWS_AHEAD, ROWS_BEHIND, fullyVisibleHalfWidth } from '../src/render/visible-window.ts'
 import { createRun, cubeAt, defaultConfig, pathHitsCube, step, type Config, type Input, type RunState } from '../src/sim/index.ts'
 
@@ -63,8 +64,6 @@ function randomSource(seed: number): () => number {
   }
 }
 
-/** The perfect bot keeps at most this many distinct states per step of its search. */
-const BEAM_WIDTH = 400
 /** States closer than this sideways (units) and in sideways velocity (units/s) count as one. */
 const MERGE_X = 0.25
 const MERGE_VELOCITY = 0.5
@@ -260,38 +259,13 @@ function playAsHuman(seed: number, start: number, end: number, config: Config): 
   return { run, steered, keysPerSecond: keyChanges / ((history.length - 1) * config.stepSeconds) }
 }
 
-/**
- * The perfect bot: searches every step of the stage through the real step, keeping up to
- * BEAM_WIDTH distinct states spread across the width. All states at one step share the
- * same distance (speed depends only on distance), so a step's states form one layer.
- * Returns the furthest layer reached; the stage is survived if any state reaches its end.
- */
-function searchAsPerfect(seed: number, start: number, end: number, config: Config): { distance: number; survived: boolean; steered: number } {
-  let layer: RunState[] = [createRun(seed, config, { distance: start })]
-  let steered = 0
-  while (layer.length > 0 && layer[0].distance < end) {
-    const next: RunState[] = []
-    for (const state of layer) {
-      for (const input of FIRST_INPUTS) {
-        const candidate = step(state, input).state
-        if (!candidate.crashed) next.push(candidate)
-      }
-    }
-    const states = mergeAndSpread(next, (state) => state, BEAM_WIDTH)
-    if (states.length === 0) return { distance: layer[0].distance, survived: false, steered }
-    steered += states.length
-    layer = states
-  }
-  return { distance: layer[0].distance, survived: true, steered }
-}
-
 function playStage({ stage, seed, bot }: Job, config: Config): JobResult {
   const boundary = (stage - 1) * config.stageLength
   const start = devStartDistance(stage, config)
   const end = stage * config.stageLength
   if (bot === 'perfect') {
-    const { distance, survived, steered } = searchAsPerfect(seed, start, end, config)
-    return { stage, seed, bot, survived, reached: Math.max(0, distance - boundary), steered, keysPerSecond: 0 }
+    const { passed, reached, explored } = searchWayThrough(seed, config, { startDistance: start, shipX: 0, length: end - start })
+    return { stage, seed, bot, survived: passed, reached: Math.max(0, reached - boundary), steered: explored, keysPerSecond: 0 }
   }
   const { run, steered, keysPerSecond } = playAsHuman(seed, start, end, config)
   return { stage, seed, bot, survived: !run.crashed, reached: Math.max(0, run.distance - boundary), steered, keysPerSecond }
@@ -318,21 +292,10 @@ async function main() {
   const jobs: Job[] = []
   for (const stage of args.stages) for (const bot of args.bots) for (let seed = 1; seed <= args.seeds; seed++) jobs.push({ stage, seed, bot })
 
-  const workers = Math.max(1, Math.min(availableParallelism() - 1, jobs.length))
   const started = Date.now()
-  const chunks = Array.from({ length: workers }, (_, w) => jobs.filter((_, i) => i % workers === w))
-  const results = (
-    await Promise.all(
-      chunks.map(
-        (chunk) =>
-          new Promise<JobResult[]>((resolve, reject) => {
-            const worker = new Worker(new URL(import.meta.url), { workerData: { jobs: chunk, config, human: args.human } })
-            worker.once('message', resolve)
-            worker.once('error', reject)
-          }),
-      ),
-    )
-  ).flat()
+  const pool = await runInWorkers<Job, BotShared, JobResult>(new URL(import.meta.url), jobs, { config, human: args.human })
+  const { workers } = pool
+  const results = pool.results.filter((result): result is JobResult => result !== undefined)
 
   const errors = jobs.length - results.length
   console.log(`config overrides: ${JSON.stringify(args.overrides)}  human bot overrides: ${JSON.stringify(args.human)}`)
@@ -355,10 +318,13 @@ async function main() {
   }
 }
 
-if (isMainThread) {
-  await main()
-} else {
-  const { jobs, config, human } = workerData as { jobs: Job[]; config: Config; human: Partial<HumanLimits> }
-  HUMAN = { ...HUMAN, ...human }
-  parentPort!.postMessage(jobs.map((job) => playStage(job, config)))
+interface BotShared {
+  readonly config: Config
+  readonly human: Partial<HumanLimits>
 }
+
+serveJobs<Job, BotShared, JobResult>((job, { config, human }) => {
+  HUMAN = { ...HUMAN, ...human }
+  return playStage(job, config)
+})
+if (isMainThread) await main()

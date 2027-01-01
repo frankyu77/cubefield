@@ -17,10 +17,10 @@ describe('pathExists', () => {
     expect(pathExists(1, solid)).toBe(false)
   })
 
-  it('counts a way through only once the ship has covered the whole 500 units', () => {
-    // The opening is measured from the start, 1000; the wall of cubes begins after it.
-    expect(pathExists(1, { ...solid, openingLength: 600 }, { startDistance: 1000 })).toBe(true)
-    expect(pathExists(1, { ...solid, openingLength: 300 }, { startDistance: 1000 })).toBe(false)
+  it('counts a way through only once the ship has covered the whole length', () => {
+    // A 500-unit search from 1000; the opening is measured from the start, and the wall of cubes begins after it.
+    expect(pathExists(1, { ...solid, openingLength: 600 }, { startDistance: 1000, length: 500 })).toBe(true)
+    expect(pathExists(1, { ...solid, openingLength: 300 }, { startDistance: 1000, length: 500 })).toBe(false)
   })
 })
 
@@ -28,8 +28,8 @@ describe('fairness smoke run', () => {
   it('leaves a way through in at least 99.5% of 50 seeds at top speed and the densest stage', () => {
     // The full run (npm run test:fairness) covers 1,000 seeds and each stage.
     const seeds = Array.from({ length: 50 }, (_, i) => i + 1)
-    const { rate, failing } = passRate(seeds, fairnessConfig(defaultConfig, defaultConfig.densityCap, defaultConfig.topSpeed))
+    const { failing } = passRate(seeds, fairnessConfig(defaultConfig, defaultConfig.densityCap, defaultConfig.topSpeed))
+    // 99.5% of 50 seeds leaves no room for a failure.
     expect(failing).toEqual([])
-    expect(rate).toBeGreaterThanOrEqual(0.995)
   }, 120_000)
 })
