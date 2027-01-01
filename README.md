@@ -9,6 +9,8 @@ npm test           # unit tests
 npm run typecheck  # TypeScript type check
 npm run build      # production build into dist/
 npm run bot        # headless bot that measures how playable each stage is
+npm run test:fairness  # checks the field leaves a way through (1,000 seeds and each stage)
+npm run calibrate      # finds the highest fair density; the fairness ceiling is one step below
 ```
 
 Dev mode is on under `npm run dev`, or on any build with `?dev=1` in the URL. Keys 1–6 restart the run just before that stage on the same seed, N picks a new seed, and a readout shows the stage, distance, speed, density, seed and a per-stage tally.

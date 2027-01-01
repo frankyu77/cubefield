@@ -25,8 +25,12 @@ One square of the field's endless grid. A cell holds at most one cube, placed so
 _Avoid_: Tile, slot, chunk
 
 **Density**:
-The share of cells that hold a cube. It is set by the stage and has a cap.
+The share of cells that hold a cube. It is set by the stage and has a cap, and it never goes above the fairness ceiling.
 _Avoid_: Difficulty, spawn rate
+
+**Fairness ceiling**:
+The highest density at which the field still leaves a way through for almost every seed, measured at top speed. No stage is denser.
+_Avoid_: Max density, difficulty cap
 
 ## A run
 

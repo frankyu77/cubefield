@@ -59,6 +59,13 @@ describe('density by stage', () => {
     expect(rowFilled(config, 10)).toBe(0)
     expect(rowFilled(config, 2500)).toBe(0)
   })
+
+  it('keeps every stage of the game at or under the calibrated fairness ceiling', () => {
+    // Stages 1 to 6 use their own densities; the stages after them use the cap.
+    for (const density of [...defaultConfig.stageDensities, defaultConfig.densityCap]) {
+      expect(density).toBeLessThanOrEqual(defaultConfig.fairnessCeiling)
+    }
+  })
 })
 
 describe('stage start event', () => {
